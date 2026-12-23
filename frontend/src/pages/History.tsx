@@ -89,6 +89,7 @@ function Entries({ accountNo }: { accountNo: string }) {
 }
 
 function Receipt({ entry }: { entry: Entry }) {
+  const fee = entry.fee ?? 0
   const { who, type, signed, incoming } = describe(entry)
   return (
     <aside aria-label="거래 상세" aria-live="polite" className="min-w-0 flex-[1_1_320px] bg-mist px-[clamp(14px,2vw,24px)] py-6 lg:sticky lg:top-6">
@@ -102,8 +103,8 @@ function Receipt({ entry }: { entry: Entry }) {
           <div className="text-[15px]">
             <Rows
               items={[
-                ['거래 금액', won(entry.amount - entry.fee)],
-                ['수수료', won(entry.fee)],
+                // 수수료를 없애기 전의 거래에만 수수료가 있다.
+                ...(fee ? ([['거래 금액', won(entry.amount - fee)], ['수수료', won(fee)]] as [string, string][]) : []),
                 ['거래 후 잔액', won(entry.balanceAfter)],
                 ['메모', entry.memo || '없음'],
                 ['일시', `${day(entry.createdAt)} ${time(entry.createdAt)}`],
@@ -115,7 +116,7 @@ function Receipt({ entry }: { entry: Entry }) {
             <p className="mt-3.5 rounded-sm bg-mist px-3.5 py-3 text-[15px]">
               {incoming
                 ? `취소된 송금입니다. 받은 ${won(entry.amount)}을 돌려줬습니다.`
-                : `취소된 송금입니다. 수수료를 포함해 ${won(entry.amount)}을 돌려받았습니다.`}
+                : `취소된 송금입니다. ${fee ? '수수료를 포함해 ' : ''}${won(entry.amount)}을 돌려받았습니다.`}
             </p>
           )}
         </div>

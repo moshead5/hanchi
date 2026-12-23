@@ -8,6 +8,7 @@ import Home from './pages/Home'
 import Login from './pages/Login'
 import Me from './pages/Me'
 import Members from './pages/Members'
+import Settlements from './pages/Settlements'
 import Transfer from './pages/Transfer'
 import { useSession } from './session'
 
@@ -33,6 +34,7 @@ export default function App() {
       </Route>
       <Route element={<Only role="ADMIN" />}>
         <Route path="/admin/members" element={<Members />} />
+        <Route path="/admin/settlements" element={<Settlements />} />
         <Route path="/admin/audit-logs" element={<AuditLogs />} />
         <Route path="/admin/api-docs" element={<ApiDocs />} />
       </Route>

@@ -5,7 +5,7 @@ import type { AccountStatus, MemberDetail, MemberPage, MemberStatus } from '../a
 import AdminTitle from '../components/AdminTitle'
 import AuditList from '../components/AuditList'
 import Modal from '../components/Modal'
-import { ListPanel, reveal, splitDetail, splitItem, splitMain } from '../components/Split'
+import Split, { reveal, splitItem } from '../components/Split'
 import { Alert, chip, Field, Loading, primary, Rows, secondary } from '../components/ui'
 import { accountNo, fullDay, won } from '../format'
 import { useLoad } from '../useLoad'
@@ -46,84 +46,86 @@ export default function Members() {
   return (
     <>
       <AdminTitle title="회원 관리" about="회원과 계좌를 확인하고, 문제가 있으면 잠그거나 동결합니다. 바꾼 내용은 감사 로그에 남습니다." />
-      <main className={splitMain}>
-        <ListPanel
-          label="회원 목록"
-          top={
-            <>
-              <Field id="q" type="search" label="이름이나 이메일로 찾기" placeholder="예: 김성원" maxLength={100} value={typed} onChange={(e) => setTyped(e.target.value)} />
-              <div role="group" aria-label="상태" className="mt-3 mb-4 flex gap-2">
-                {FILTERS.map(([name, value]) => (
-                  <button
-                    key={name}
-                    type="button"
-                    aria-pressed={status === value}
-                    onClick={() => setStatus(value)}
-                    className={`${chip} aria-pressed:border-sea aria-pressed:bg-sea aria-pressed:text-white`}
-                  >
-                    {name}
-                  </button>
-                ))}
-              </div>
-            </>
-          }
-        >
-          {error && <Alert onRetry={reload}>{error}</Alert>}
-          {!pages && !error && <Loading />}
-          {pages && !members.length && (
-            <p className="border-t-2 border-ink py-4 text-mute">
-              {keyword || status ? '맞는 회원이 없습니다. 검색어나 상태를 바꿔 보세요.' : '아직 회원이 없습니다.'}
-            </p>
-          )}
-          {members.length > 0 && (
-            <ul className="border-t-2 border-ink">
-              {members.map((m) => {
-                const on = m.memberId === selected
-                const locked = (changed[m.memberId] ?? m.status) === 'LOCKED'
-                const sub = on ? 'text-foam' : 'text-mute'
-                return (
-                  <li key={m.memberId} className="border-b border-reef">
-                    <button
-                      type="button"
-                      aria-current={on}
-                      onClick={() => pick(m.memberId)}
-                      className={`${splitItem} grid grid-cols-[minmax(0,1fr)_auto] content-center items-baseline gap-x-3`}
-                    >
-                      <span className="font-medium wrap-anywhere">
-                        {m.name}
-                        {m.role === 'ADMIN' && <span className={`ml-2 text-[13px] ${sub}`}>관리자</span>}
-                        {locked && <span className={`ml-2 text-[13px] font-bold ${on ? 'text-peach' : 'text-[#b04409]'}`}>잠김</span>}
-                      </span>
-                      <span className="text-[15px] tabular-nums">{won(m.totalBalance)}</span>
-                      <span className={`truncate text-[13px] ${sub}`}>{m.email}</span>
-                      <span className={`text-right text-[13px] ${sub}`}>계좌 {m.accountCount}개</span>
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
-          )}
-          {more.error && <Alert>{more.error}</Alert>}
-          {hasNext && (
-            <button type="button" onClick={loadMore} disabled={more.busy} className={`${secondary} my-4 w-full`}>
-              {more.busy ? '불러오는 중' : '회원 더 보기'}
-            </button>
-          )}
-        </ListPanel>
-        <article ref={detail} aria-label="회원 상세" className={splitDetail}>
-          {selected && (
-            <Detail
-              key={selected}
-              memberId={selected}
-              onChanged={(status) => {
-                // 검색어를 지워도 방금 바꾼 회원이 그대로 보이게 한다.
-                select(selected)
-                if (status) setChanged((old) => ({ ...old, [selected]: status }))
-              }}
-            />
-          )}
-        </article>
-      </main>
+      <Split
+        listLabel="회원 목록"
+        detailLabel="회원 상세"
+        detailRef={detail}
+        top={
+          <>
+            <Field id="q" type="search" label="이름이나 이메일로 찾기" placeholder="예: 김성원" maxLength={100} value={typed} onChange={(e) => setTyped(e.target.value)} />
+            <div role="group" aria-label="상태" className="mt-3 mb-4 flex gap-2">
+              {FILTERS.map(([name, value]) => (
+                <button
+                  key={name}
+                  type="button"
+                  aria-pressed={status === value}
+                  onClick={() => setStatus(value)}
+                  className={`${chip} aria-pressed:border-sea aria-pressed:bg-sea aria-pressed:text-white`}
+                >
+                  {name}
+                </button>
+              ))}
+            </div>
+          </>
+        }
+        list={
+          <>
+            {error && <Alert onRetry={reload}>{error}</Alert>}
+            {!pages && !error && <Loading />}
+            {pages && !members.length && (
+              <p className="border-t-2 border-ink py-4 text-mute">
+                {keyword || status ? '맞는 회원이 없습니다. 검색어나 상태를 바꿔 보세요.' : '아직 회원이 없습니다.'}
+              </p>
+            )}
+            {members.length > 0 && (
+              <ul className="border-t-2 border-ink">
+                {members.map((m) => {
+                  const on = m.memberId === selected
+                  const locked = (changed[m.memberId] ?? m.status) === 'LOCKED'
+                  const sub = on ? 'text-foam' : 'text-mute'
+                  return (
+                    <li key={m.memberId} className="border-b border-reef">
+                      <button
+                        type="button"
+                        aria-current={on}
+                        onClick={() => pick(m.memberId)}
+                        className={`${splitItem} grid grid-cols-[minmax(0,1fr)_auto] content-center items-baseline gap-x-3`}
+                      >
+                        <span className="font-medium wrap-anywhere">
+                          {m.name}
+                          {m.role === 'ADMIN' && <span className={`ml-2 text-[13px] ${sub}`}>관리자</span>}
+                          {locked && <span className={`ml-2 text-[13px] font-bold ${on ? 'text-peach' : 'text-[#b04409]'}`}>잠김</span>}
+                        </span>
+                        <span className="text-[15px] tabular-nums">{won(m.totalBalance)}</span>
+                        <span className={`truncate text-[13px] ${sub}`}>{m.email}</span>
+                        <span className={`text-right text-[13px] ${sub}`}>계좌 {m.accountCount}개</span>
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+            {more.error && <Alert>{more.error}</Alert>}
+            {hasNext && (
+              <button type="button" onClick={loadMore} disabled={more.busy} className={`${secondary} my-4 w-full`}>
+                {more.busy ? '불러오는 중' : '회원 더 보기'}
+              </button>
+            )}
+          </>
+        }
+      >
+        {selected && (
+          <Detail
+            key={selected}
+            memberId={selected}
+            onChanged={(status) => {
+              // 검색어를 지워도 방금 바꾼 회원이 그대로 보이게 한다.
+              select(selected)
+              if (status) setChanged((old) => ({ ...old, [selected]: status }))
+            }}
+          />
+        )}
+      </Split>
     </>
   )
 }
