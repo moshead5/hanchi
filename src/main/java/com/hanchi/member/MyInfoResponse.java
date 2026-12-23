@@ -1,6 +1,8 @@
 package com.hanchi.member;
 
+import com.hanchi.common.config.TimeConfig;
 import io.swagger.v3.oas.annotations.media.Schema;
+import java.time.OffsetDateTime;
 
 public record MyInfoResponse(
         @Schema(description = "회원 ID", example = "12")
@@ -13,9 +15,13 @@ public record MyInfoResponse(
         String name,
 
         @Schema(description = "USER는 일반 회원, ADMIN은 관리자", example = "USER")
-        MemberRole role) {
+        MemberRole role,
+
+        @Schema(description = "가입 시각", example = "2027-01-10T12:00:00+09:00")
+        OffsetDateTime createdAt) {
 
     static MyInfoResponse from(Member member) {
-        return new MyInfoResponse(member.getId(), member.getEmail(), member.getName(), member.getRole());
+        return new MyInfoResponse(member.getId(), member.getEmail(), member.getName(), member.getRole(),
+                TimeConfig.toOffset(member.getCreatedAt()));
     }
 }
