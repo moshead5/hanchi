@@ -135,7 +135,7 @@ function NameForm({ name, onDone, onCancel }: FormProps & { name: string }) {
         autoComplete="name"
         maxLength={50}
         required
-        hint="2~50자. 나와 거래한 사람의 거래 내역에도 새 이름이 나옵니다."
+        hint="2~50자. 지난 거래 내역에는 거래 당시 이름이 그대로 남습니다."
         value={value}
         onChange={(e) => setValue(e.target.value)}
       />

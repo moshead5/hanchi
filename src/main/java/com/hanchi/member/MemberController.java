@@ -57,7 +57,7 @@ public class MemberController {
     }
 
     @Operation(summary = "내 정보 수정",
-            description = "이름을 바꾼다. 이메일은 로그인 아이디라 바꿀 수 없다. 상대방의 거래 내역에도 새 이름이 나온다.")
+            description = "이름을 바꾼다. 이메일은 로그인 아이디라 바꿀 수 없다. 지난 거래에는 거래 당시 이름이 그대로 나온다.")
     @ApiErrors({ErrorCode.INVALID_REQUEST, ErrorCode.MEMBER_LOCKED, ErrorCode.TEMPORARILY_BUSY})
     @SecurityRequirement(name = OpenApiConfig.BEARER)
     @PatchMapping("/me")

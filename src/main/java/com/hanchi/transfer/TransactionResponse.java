@@ -20,7 +20,7 @@ public record TransactionResponse(
         @Schema(description = "OUT은 보낸 거래, IN은 받은 거래. 내 계좌끼리 보내면 OUT", example = "OUT")
         TransferDirection direction,
 
-        @Schema(description = "가린 상대방 이름. 충전은 null", example = "홍*동")
+        @Schema(description = "거래 당시 상대방 이름. 가운데를 가린다. 충전은 null", example = "홍*동")
         String counterpartyName,
 
         @Schema(description = "취소된 거래인지 여부", example = "false")
