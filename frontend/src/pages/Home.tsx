@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { api, ApiError } from '../api/client'
 import type { Account, AccountDetail, EntryPage } from '../api/types'
 import BalanceChart from '../components/BalanceChart'
+import Modal from '../components/Modal'
 import Ruler from '../components/Ruler'
 import Sea from '../components/Sea'
 import Squid from '../components/Squid'
@@ -165,7 +166,7 @@ function AccountHome({ account, accounts, select, onChange }: AccountHomeProps) 
               </span>
               <button
                 type="button"
-                aria-expanded={panel === 'limit'}
+                aria-haspopup="dialog"
                 onClick={() => toggle('limit')}
                 className={outline}
               >
@@ -175,10 +176,15 @@ function AccountHome({ account, accounts, select, onChange }: AccountHomeProps) 
                 {notice && notice.before !== data && notice.message}
               </span>
             </div>
-            {panel === 'limit' && <LimitForm account={detail} onDone={done} onCancel={() => setPanel(undefined)} />}
           </div>
         </div>
       </Sea>
+
+      {panel === 'limit' && (
+        <Modal title="1일 송금 한도 바꾸기" onClose={() => setPanel(undefined)}>
+          <LimitForm account={detail} onDone={done} onCancel={() => setPanel(undefined)} />
+        </Modal>
+      )}
 
       <Page>
         {error && <Alert onRetry={reload}>{error}</Alert>}
@@ -285,11 +291,13 @@ function AmountInput({ id, label, hint, error, amount, onChange, picks }: Amount
           />
           <span className="font-semibold">원</span>
         </div>
-        {picks.map(([name, pick]) => (
-          <button key={name} type="button" onClick={pick} className={`${chip} min-h-12`}>
-            {name}
-          </button>
-        ))}
+        <div className="flex flex-wrap gap-2.5">
+          {picks.map(([name, pick]) => (
+            <button key={name} type="button" onClick={pick} className={`${chip} min-h-12`}>
+              {name}
+            </button>
+          ))}
+        </div>
       </div>
       <p id={`${id}-hint`} aria-live="polite" className={`text-[15px] ${error ? 'text-danger' : 'text-mute'}`}>
         {hint}
@@ -377,7 +385,7 @@ function LimitForm({ account, onDone, onCancel }: { account: AccountDetail; onDo
   }
 
   return (
-    <form onSubmit={submit} className={panelClass}>
+    <form onSubmit={submit} className="flex flex-col gap-4">
       <AmountInput
         id="limit"
         label="새 1일 송금 한도"
@@ -394,18 +402,16 @@ function LimitForm({ account, onDone, onCancel }: { account: AccountDetail; onDo
         picks={[1_000_000, 3_000_000, 5_000_000, MAX_DAILY_LIMIT].map((n) => [shortWon(n), () => change(n)])}
       />
       {raising && (
-        <div className="max-w-85">
-          <Field
-            id="limit-password"
-            label="비밀번호 확인"
-            type="password"
-            autoComplete="current-password"
-            required
-            hint="한도를 올릴 때만 확인합니다."
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-        </div>
+        <Field
+          id="limit-password"
+          label="비밀번호 확인"
+          type="password"
+          autoComplete="current-password"
+          required
+          hint="한도를 올릴 때만 확인합니다."
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+        />
       )}
       {error && <Alert>{error}</Alert>}
       <FormButtons submit={busy ? '저장하는 중' : '저장'} disabled={busy || invalid || limit === account.dailyLimit} onCancel={onCancel} />
