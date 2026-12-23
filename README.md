@@ -8,6 +8,8 @@
 
 Java 21, Spring Boot 4.2, Spring Data JPA, Spring Security(JWT), Flyway, MySQL 8.4, Testcontainers
 
+화면: React 19, TypeScript, Vite, Tailwind CSS
+
 ## 실행
 
 Docker와 JDK 21이 필요합니다.
@@ -22,6 +24,20 @@ docker compose up -d --wait
   (`API_DOCS_PUBLIC=true`일 때만 열린다. 기본은 관리자만 `/v3/api-docs`를 읽을 수 있다)
 - 상태 확인: http://localhost:8080/actuator/health
 
+## 화면
+
+Node.js 22가 필요합니다. 백엔드를 먼저 켠 뒤 실행합니다.
+
+```bash
+cd frontend
+npm ci
+npm run dev      # http://localhost:5173
+```
+
+- 회원: 로그인·회원가입, 계좌 홈(충전, 1일 한도 변경), 송금, 거래 내역
+- 관리자: API 문서. `.env`의 `ADMIN_EMAIL` 계정으로 로그인하면 열리고, 화면에서 API를 바로 실행할 수 있다
+- `/api`와 `/v3` 요청은 개발 서버가 백엔드로 넘긴다. 주소가 다르면 `BACKEND_URL`로 바꾼다
+
 ## 테스트
 
 ```bash
@@ -29,6 +45,8 @@ docker compose up -d --wait
 ```
 
 Testcontainers가 MySQL을 직접 띄우므로 Docker만 켜져 있으면 됩니다.
+
+화면은 `frontend`에서 `npm test`로 실행합니다.
 
 ## 진행 상황
 
@@ -41,5 +59,8 @@ Testcontainers가 MySQL을 직접 띄우므로 Docker만 켜져 있으면 됩니
 | 5 | Outbox, Kafka, 알림, 송금 취소 | 예정 |
 | 6 | 정산 배치, 대사, 재시작 | 예정 |
 | 7 | 병목 개선, 2차 부하 측정 | 예정 |
+
+화면은 로그인, 계좌 홈, 송금, 거래 내역, API 문서까지 만들었고, 알림(5주차)과 정산 대시보드(6주차)는 해당 API와 함께 만듭니다.
+기획서에서 달라진 점은 [docs/plan-changes.md](docs/plan-changes.md)에 있습니다.
 
 개발일지는 [docs/devlog](docs/devlog)에 있습니다.

@@ -1,6 +1,8 @@
 .gradle/
 build/
 out/
+node_modules/
+frontend/dist/
 .idea/
 *.iml
 .vscode/
