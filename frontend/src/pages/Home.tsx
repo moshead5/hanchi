@@ -119,7 +119,7 @@ function AccountHome({ account, accounts, select, onChange }: AccountHomeProps) 
             </div>
             <div className="flex flex-wrap gap-3">
               {frozen ? (
-                <p className="font-semibold text-peach">동결된 계좌라 송금과 충전을 할 수 없습니다.</p>
+                <p className="font-semibold text-peach">정지된 계좌라 송금과 충전을 할 수 없습니다.</p>
               ) : (
                 <>
                   <Link to={`/transfer${link}`} className={`${secondary} min-h-13 min-w-32 text-[17px]`}>

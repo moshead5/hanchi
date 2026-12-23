@@ -14,14 +14,14 @@ const PERIODS = [7, 30, 90]
 const STATUS: Record<SettlementStatus, string> = {
   RUNNING: '정산 중',
   COMPLETED: '완료',
-  MISMATCH: '불일치',
+  MISMATCH: '안 맞음',
   FAILED: '실패',
 }
 const CHECKS: [Diff['checkType'], string, string][] = [
-  ['V1', '거래마다 차변과 대변', '거래 하나에서 빠진 돈과 들어온 돈이 같은지 봅니다.'],
-  ['V2', '마감 잔액', '전날 잔액에 그날 거래를 더한 값이 마지막 거래의 잔액과 같은지 봅니다.'],
-  ['V3', '계좌 잔액', '계좌에 적힌 잔액이 원장의 마지막 잔액과 같은지 봅니다.'],
-  ['V4', '시스템 전체 돈', '충전으로 들어온 돈이 회원 잔액과 수수료의 합과 같은지 봅니다.'],
+  ['V1', '거래 하나하나', '거래마다 보낸 쪽과 받은 쪽 금액이 같은지 봅니다.'],
+  ['V2', '하루 끝 잔액', '전날 잔액에 그날 거래를 더하고 뺀 값이 마지막 거래 때 적힌 잔액과 같은지 봅니다.'],
+  ['V3', '지금 잔액', '지금 계좌 잔액이 마지막 거래 때 적힌 잔액과 같은지 봅니다.'],
+  ['V4', '전체 돈', '충전으로 들어온 돈이 회원 잔액과 수수료의 합과 같은지 봅니다.'],
 ]
 const bad = (status: SettlementStatus) => status === 'MISMATCH' || status === 'FAILED'
 const heading = 'mb-1.5 text-[17px] font-semibold'
@@ -55,7 +55,7 @@ export default function Settlements() {
 
   return (
     <>
-      <AdminTitle title="정산·대조" about="하루 거래를 마감하고, 원장과 잔액이 1원까지 맞는지 네 가지로 확인합니다.">
+      <AdminTitle title="정산" about="하루 동안 오간 돈이 1원까지 맞는지 네 가지로 확인합니다.">
         <button type="button" aria-haspopup="dialog" onClick={() => setAsking(true)} className={secondary}>
           날짜 골라 정산하기
         </button>
@@ -106,7 +106,7 @@ export default function Settlements() {
                         <span className={`text-[13px] tabular-nums ${sub}`}>
                           송금 {s.transferCount.toLocaleString('ko-KR')}건, {won(s.transferAmount)}
                         </span>
-                        {s.diffCount > 0 && <span className={`text-right text-[13px] ${sub}`}>조치 전 {s.diffCount}건</span>}
+                        {s.diffCount > 0 && <span className={`text-right text-[13px] ${sub}`}>처리 전 {s.diffCount}건</span>}
                       </button>
                     </li>
                   )
@@ -179,11 +179,11 @@ function Detail({ date, onLoaded }: { date: string; onLoaded: (settlement: Settl
           <div>
             <h2 className="text-[28px] leading-snug font-bold">{fullDay(date)}</h2>
             <p role="status" className={`font-semibold ${bad(s.status) ? 'text-coral' : 'text-sea'}`}>
-              {s.status === 'COMPLETED' && (diffs.length ? '불일치를 모두 조치하고 마감했습니다' : '1원까지 맞습니다')}
+              {s.status === 'COMPLETED' && (diffs.length ? '안 맞는 것을 모두 처리하고 정산을 끝냈습니다' : '1원까지 맞습니다')}
               {s.status === 'RUNNING' && '정산하고 있습니다. 끝나면 결과가 나타납니다.'}
               {s.status === 'FAILED' && '정산이 중간에 멈췄습니다. 다시 정산하면 멈춘 곳부터 이어집니다.'}
               {s.status === 'MISMATCH' &&
-                (open.length ? `맞지 않는 것이 ${open.length}건 있습니다` : '모두 조치했습니다. 다시 정산하면 마감됩니다.')}
+                (open.length ? `맞지 않는 것이 ${open.length}건 있습니다` : '모두 처리했습니다. 다시 정산하면 끝납니다.')}
             </p>
           </div>
           {bad(s.status) && (
@@ -200,7 +200,7 @@ function Detail({ date, onLoaded }: { date: string; onLoaded: (settlement: Settl
 
       {checked && (
         <section>
-          <h3 className={heading}>대조 결과</h3>
+          <h3 className={heading}>확인 결과</h3>
           <ul>
             {CHECKS.map(([type, name, about]) => {
               const found = diffs.filter((d) => d.checkType === type)
@@ -217,7 +217,7 @@ function Detail({ date, onLoaded }: { date: string; onLoaded: (settlement: Settl
                     )}
                   </div>
                   <strong className={left ? 'text-coral' : 'text-sea'}>
-                    {left ? `불일치 ${left}건` : found.length ? `조치함 ${found.length}건` : '맞음'}
+                    {left ? `안 맞음 ${left}건` : found.length ? `처리함 ${found.length}건` : '맞음'}
                   </strong>
                 </li>
               )
@@ -228,7 +228,7 @@ function Detail({ date, onLoaded }: { date: string; onLoaded: (settlement: Settl
 
       {!running && diffs.length > 0 && (
         <section>
-          <h3 className={heading}>불일치 내역</h3>
+          <h3 className={heading}>안 맞는 것</h3>
           <ul>
             {diffs.map((d) => (
               <li key={d.id} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-line py-3">
@@ -243,13 +243,13 @@ function Detail({ date, onLoaded }: { date: string; onLoaded: (settlement: Settl
                   </p>
                   {d.resolvedAt && (
                     <p className="mt-1 text-[15px] wrap-anywhere">
-                      <strong className="text-sea">조치함</strong> {d.resolution}
+                      <strong className="text-sea">처리함</strong> {d.resolution}
                     </p>
                   )}
                 </div>
                 {!d.resolvedAt && (
                   <button type="button" aria-haspopup="dialog" onClick={() => setFixing(d)} className={chip}>
-                    조치 남기기
+                    처리 내용 적기
                   </button>
                 )}
               </li>
@@ -267,7 +267,7 @@ function Detail({ date, onLoaded }: { date: string; onLoaded: (settlement: Settl
               ['송금', `${s.transferCount.toLocaleString('ko-KR')}건, ${won(s.transferAmount)}`],
               ['송금 취소', won(s.reversalAmount)],
               ...(s.feeAmount ? [['수수료', won(s.feeAmount)] as [string, string]] : []),
-              ['마감한 계좌', `${data.accountCount.toLocaleString('ko-KR')}개`],
+              ['확인한 계좌', `${data.accountCount.toLocaleString('ko-KR')}개`],
               ['정산한 시각', `${fullDay(s.startedAt)} ${time(s.startedAt)}`],
             ]}
           />
@@ -275,7 +275,7 @@ function Detail({ date, onLoaded }: { date: string; onLoaded: (settlement: Settl
       )}
 
       {fixing && (
-        <Modal title="조치 남기기" onClose={() => setFixing(undefined)}>
+        <Modal title="처리 내용 적기" onClose={() => setFixing(undefined)}>
           <FixForm
             diff={fixing}
             onCancel={() => setFixing(undefined)}
@@ -290,15 +290,16 @@ function Detail({ date, onLoaded }: { date: string; onLoaded: (settlement: Settl
   )
 }
 
-/** 차변과 대변을 같은 눈금의 막대로 보여준다. 길이가 같으면 맞은 것이다. */
+/** 보낸 쪽과 받은 쪽을 같은 눈금의 막대로 보여준다. 길이가 같으면 맞은 것이다. */
 function Balance({ debit, credit }: { debit: number; credit: number }) {
   const max = Math.max(debit, credit, 1)
   const gap = Math.abs(debit - credit)
   return (
     <section>
-      <h3 className="mb-3 text-[17px] font-semibold">원장 합계</h3>
+      <h3 className="text-[17px] font-semibold">오간 돈 합계</h3>
+      <p className="mt-0.5 mb-3 text-sm text-mute">모든 거래는 보낸 쪽과 받은 쪽에 한 번씩 적습니다. 충전은 시스템이 보낸 쪽입니다.</p>
       <dl className="flex flex-col gap-3">
-        {([['차변', debit, 'bg-sea'], ['대변', credit, 'bg-sea-light']] as const).map(([name, value, color]) => (
+        {([['보낸 쪽', debit, 'bg-sea'], ['받은 쪽', credit, 'bg-sea-light']] as const).map(([name, value, color]) => (
           <div key={name} className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-1.5">
             <dt className="text-mute">{name}</dt>
             <dd className="text-right text-lg font-semibold tabular-nums">{won(value)}</dd>
@@ -364,12 +365,12 @@ function FixForm({ diff, onDone, onCancel }: { diff: Diff; onDone: () => void; o
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
-      <p>금액을 고치는 기능이 아닙니다. 원인과 어떻게 처리했는지를 남깁니다.</p>
-      <Field id="resolution" label="원인과 조치" maxLength={200} autoComplete="off" required hint="감사 로그에도 남습니다. 200자까지 쓸 수 있습니다." value={resolution} onChange={(e) => setResolution(e.target.value)} />
+      <p>금액을 고치는 기능이 아닙니다. 왜 안 맞았고 어떻게 처리했는지 적어 둡니다.</p>
+      <Field id="resolution" label="원인과 처리 내용" maxLength={200} autoComplete="off" required hint="관리 기록에도 남습니다. 200자까지 쓸 수 있습니다." value={resolution} onChange={(e) => setResolution(e.target.value)} />
       {state.error && <Alert>{state.error}</Alert>}
       <div className="flex flex-wrap gap-2.5">
         <button type="submit" disabled={state.busy || !resolution.trim()} className={primary}>
-          {state.busy ? '남기는 중' : '조치 남기기'}
+          {state.busy ? '남기는 중' : '처리 내용 적기'}
         </button>
         <button type="button" onClick={onCancel} className={secondary}>
           취소

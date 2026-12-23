@@ -176,7 +176,7 @@ function TransferForm({ accountSelect, account, form, setForm, holder, onNext }:
   const max = Math.max(0, Math.min(account.balance, account.remainingLimit, MAX_TRANSFER))
   const frozen = account.status === 'FROZEN'
   let problem = ''
-  if (frozen) problem = '동결된 계좌라 송금할 수 없습니다.'
+  if (frozen) problem = '정지된 계좌라 송금할 수 없습니다.'
   else if (amount > MAX_TRANSFER) problem = `한 번에 ${won(MAX_TRANSFER)}까지 보낼 수 있습니다.`
   else if (amount > account.remainingLimit) problem = `오늘 남은 한도 ${won(account.remainingLimit)}을 넘었습니다.`
   else if (amount > max) problem = `잔액이 부족합니다. 최대 ${won(max)}까지 보낼 수 있습니다.`
@@ -327,14 +327,14 @@ function Done({ prepared, result, onReset }: { prepared: Prepared; result: Trans
     try {
       const response = await authorized('/api/v1/transfers', post(prepared))
       const again = await response.json().catch(() => undefined)
-      if (!response.ok) throw new Error(again?.message ?? '다시 요청하지 못했습니다. 잠시 후 눌러 주세요.')
+      if (!response.ok) throw new Error(again?.message ?? '다시 보내지 못했습니다. 잠시 후 눌러 주세요.')
       const { balance } = await api<AccountDetail>(`/api/v1/accounts/${body.fromAccountNo}`)
       if (response.headers.get('Idempotency-Replayed') !== 'true' || again?.txNo !== result.txNo) {
-        throw new Error('처음과 다른 응답을 받았습니다. 거래 내역을 확인해 주세요.')
+        throw new Error('처음과 다른 결과를 받았습니다. 거래 내역을 확인해 주세요.')
       }
       setTries(tries + 1)
       setReplay({
-        text: `요청 ${tries + 1}번, 실제 송금 1건. 처음 결과를 그대로 돌려받았고 지금 잔액은 ${won(balance)}입니다.`,
+        text: `보내기 ${tries + 1}번, 실제 송금 1건. 처음 결과를 그대로 돌려받았고 지금 잔액은 ${won(balance)}입니다.`,
       })
     } catch (e) {
       setReplay({ error: (e as Error).message })
@@ -359,10 +359,10 @@ function Done({ prepared, result, onReset }: { prepared: Prepared; result: Trans
         <p aria-live="polite" className={`text-[15px] ${replay.error ? 'text-danger' : ''}`}>
           {replay.error ??
             replay.text ??
-            '응답을 못 받아 다시 요청해도 돈은 한 번만 나갑니다. 직접 눌러 확인해 보세요.'}
+            '인터넷이 끊겨 같은 송금을 다시 보내도 돈은 한 번만 나갑니다. 직접 눌러 확인해 보세요.'}
         </p>
         <button type="button" onClick={sendAgain} disabled={replay.busy} className={`${secondary} min-h-11`}>
-          같은 요청 다시 보내기
+          같은 송금 다시 보내기
         </button>
       </div>
       <div className="flex flex-wrap gap-3">
@@ -404,14 +404,14 @@ function LedgerPreview({ amount, holder, recorded }: { amount: number; holder: s
   return (
     <aside className="flex min-w-0 flex-[1_1_340px] flex-col gap-5 bg-mist p-[clamp(20px,3vw,28px)]">
       <div>
-        <h2 className="text-xl font-semibold">{recorded ? '원장에 기록됐습니다' : '원장에 이렇게 기록됩니다'}</h2>
+        <h2 className="text-xl font-semibold">{recorded ? '거래 장부에 적었습니다' : '거래 장부에 이렇게 적습니다'}</h2>
         <p className="mt-1 text-[15px] text-mute">보낸 쪽과 받은 쪽의 합은 항상 같습니다.</p>
       </div>
-      <LedgerBar name="나" side="차변" amount={amount} width={width} className="rounded-r bg-coral" />
-      <LedgerBar name={holder} side="대변" amount={amount} width={width} className="rounded-r bg-sea" />
+      <LedgerBar name="나" side="나간 돈" amount={amount} width={width} className="rounded-r bg-coral" />
+      <LedgerBar name={holder} side="들어온 돈" amount={amount} width={width} className="rounded-r bg-sea" />
       <Ruler height={16} className="text-edge" />
       <div className="flex items-baseline justify-between gap-3">
-        <span className="font-medium">차변 합계 − 대변 합계</span>
+        <span className="font-medium">나간 돈 − 들어온 돈</span>
         <span className="text-[32px] font-bold whitespace-nowrap">{won(0)}</span>
       </div>
     </aside>
