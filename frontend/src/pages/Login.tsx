@@ -46,14 +46,13 @@ export default function Login({ signup = false }: { signup?: boolean }) {
           <div className="flex min-w-0 flex-[0_1_260px] flex-col gap-3 text-ink">
             <p className="rise rounded-sm bg-peach px-4.5 py-3.5 [animation-delay:.3s]">
               <span className="block text-[15px]">보낸 돈</span>
-              <strong className="text-[clamp(20px,2.4vw,30px)] whitespace-nowrap">50,500원</strong>
+              <strong className="text-[clamp(20px,2.4vw,30px)] whitespace-nowrap">50,000원</strong>
             </p>
             <p className="rise rounded-sm bg-white px-4.5 py-3.5 [animation-delay:.6s]">
               <span className="block text-[15px]">받은 돈</span>
               <strong className="text-[clamp(20px,2.4vw,30px)] whitespace-nowrap">50,000원</strong>
             </p>
-            <p className="rise rounded-sm bg-[#d3ecf5] px-4.5 py-2.5 font-semibold [animation-delay:.9s]">수수료 500원</p>
-            <p className="rise text-[17px] font-semibold text-white [animation-delay:1.2s]">차이 0원</p>
+            <p className="rise text-[17px] font-semibold text-white [animation-delay:.9s]">차이 0원</p>
           </div>
         </div>
         <h1 className="relative text-[clamp(34px,4vw,52px)] leading-[1.2] font-bold tracking-tight">

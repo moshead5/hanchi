@@ -24,7 +24,8 @@ export interface Entry {
   txType: 'CHARGE' | 'TRANSFER' | 'REVERSAL'
   side: 'DEBIT' | 'CREDIT'
   amount: number
-  fee: number
+  /** 수수료를 없애기 전의 거래에만 0보다 큰 값이 있다. */
+  fee?: number
   balanceAfter: number
   memo: string | null
   counterpartyName: string | null
@@ -48,7 +49,6 @@ export interface TransferRequest {
 export interface TransferResult {
   txNo: string
   amount: number
-  fee: number
   balanceAfter: number
   createdAt: string
 }
