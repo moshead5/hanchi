@@ -1,0 +1,35 @@
+spring:
+  application:
+    name: hanchi
+  config:
+    import: "optional:file:.env[.properties]"
+  datasource:
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/hanchi
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    hikari:
+      # REPEATABLE READ의 스냅샷으로 한도를 합산하는 문제를 막는다. (기획서 4.3)
+      transaction-isolation: TRANSACTION_READ_COMMITTED
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+
+server:
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+logging:
+  pattern:
+    correlation: "[%X{traceId:-}] "
+
+hanchi:
+  jwt:
+    secret: ${JWT_SECRET}
+    access-token-ttl: 15m
+    refresh-token-ttl: 14d

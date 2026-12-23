@@ -1,0 +1,7 @@
+# src/main의 application.yml에 덧씌우는 테스트 설정. DB 접속 정보는 Testcontainers가 채운다.
+spring:
+  config:
+    import: ""
+hanchi:
+  jwt:
+    secret: test-only-secret-test-only-secret-test-only
