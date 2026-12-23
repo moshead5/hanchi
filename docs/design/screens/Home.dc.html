@@ -46,10 +46,19 @@ button,a{transition:transform .12s,filter .15s}button:active,a:active{transform:
 <div style="display: flex; flex-wrap: wrap; gap: 12px"><a href="Transfer.dc.html" style="display: inline-flex; align-items: center; justify-content: center; min-height: 52px; min-width: 128px; border-radius: 3px; background: #FFFFFF; color: #0A5A9C; font-size: 17px; font-weight: 600">송금</a><button type="button" style="min-height: 52px; min-width: 128px; border-radius: 3px; border: 1px solid #FFFFFF; background: transparent; color: #FFFFFF; font-size: 17px; font-weight: 600; cursor: pointer">충전</button></div>
 </div>
 <div style="position: relative; display: flex; flex-direction: column; gap: 8px">
-<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; font-size: 16px"><span>오늘 50,000원을 보냈습니다</span><span style="font-weight: 600">1,950,000원 더 보낼 수 있음</span></div>
-<div role="img" aria-label="1일 한도 2,000,000원 중 50,000원 사용" style="height: 12px; background: #3B86C0; border-radius: 0 4px 4px 0"><div class="grow" style="width: 2.5%; animation-delay: .6s; height: 12px; background: #FFB98F; border-radius: 0 4px 4px 0"></div></div>
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; font-size: 16px"><span>오늘 50,000원을 보냈습니다</span><span style="font-weight: 600">{{ left }}원 더 보낼 수 있음</span></div>
+<div role="img" aria-label="1일 한도 {{ limT }}원 중 50,000원 사용" style="height: 12px; background: #3B86C0; border-radius: 0 4px 4px 0"><div class="grow" style="width: {{ usedW }}; transition: width .5s; animation-delay: .6s; height: 12px; background: #FFB98F; border-radius: 0 4px 4px 0"></div></div>
 <svg aria-hidden="true" viewBox="0 0 1000 18" preserveAspectRatio="none" style="display: block; width: 100%; height: 18px; overflow: visible; "><path d="M0 0V18M20 0V9M40 0V9M60 0V9M80 0V9M100 0V18M120 0V9M140 0V9M160 0V9M180 0V9M200 0V18M220 0V9M240 0V9M260 0V9M280 0V9M300 0V18M320 0V9M340 0V9M360 0V9M380 0V9M400 0V18M420 0V9M440 0V9M460 0V9M480 0V9M500 0V18M520 0V9M540 0V9M560 0V9M580 0V9M600 0V18M620 0V9M640 0V9M660 0V9M680 0V9M700 0V18M720 0V9M740 0V9M760 0V9M780 0V9M800 0V18M820 0V9M840 0V9M860 0V9M880 0V9M900 0V18M920 0V9M940 0V9M960 0V9M980 0V9M1000 0V18" fill="none" stroke="#C4E6F5" stroke-width="1.5" vector-effect="non-scaling-stroke"></path></svg>
-<div style="display: flex; justify-content: space-between; font-size: 14px; color: #E3F4FB"><span>0원</span><span>100만원</span><span>200만원</span></div>
+<div style="display: flex; justify-content: space-between; font-size: 14px; color: #E3F4FB"><span>0원</span><span>{{ half }}</span><span>{{ full }}</span></div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; font-size: 16px"><span>1일 송금 한도 <strong style="font-weight: 600">{{ limT }}원</strong></span><button type="button" onClick="{{ toggle }}" aria-expanded="{{ exp }}" style="min-height: 44px; padding: 0 16px; border: 1px solid #FFFFFF; border-radius: 3px; background: transparent; color: #FFFFFF; font-weight: 600; cursor: pointer">한도 바꾸기</button><span role="status" style="font-size: 15px; color: #FFD9BF">{{ msg }}</span></div>
+<sc-if value="{{ open }}"><form class="rise" onSubmit="{{ save }}" style="background: #FFFFFF; color: #121417; padding: 20px clamp(16px, 2vw, 24px) 22px; display: flex; flex-direction: column; gap: 12px">
+<label for="lim" style="font-weight: 600">새 1일 송금 한도</label>
+<div style="display: flex; flex-wrap: wrap; gap: 10px"><div style="flex: 1 1 220px; min-width: 0; max-width: 340px; display: flex; align-items: center; gap: 8px"><input id="lim" inputmode="numeric" autocomplete="off" value="{{ draft }}" onChange="{{ onDraft }}" aria-describedby="limh" style="flex: 1 1 0; min-width: 0; box-sizing: border-box; height: 48px; padding: 0 14px; border: 1px solid #7C828D; border-radius: 3px; background: #FFFFFF; color: #121417; font-size: 20px; font-weight: 600"><span style="font-weight: 600">원</span></div>
+<sc-for list="{{ picks }}" as="k"><button type="button" onClick="{{ k.on }}" style="min-height: 48px; padding: 0 14px; border: 1px solid #7C828D; border-radius: 3px; background: #FFFFFF; color: #121417; font-weight: 500; cursor: pointer">{{ k.t }}</button></sc-for></div>
+<p id="limh" role="status" style="margin: 0; font-size: 15px; color: {{ helpC }}">{{ help }}</p>
+<sc-if value="{{ up }}"><div style="max-width: 340px"><label for="lpw" style="display: block; margin-bottom: 6px; font-weight: 600">비밀번호 확인</label><input id="lpw" type="password" autocomplete="current-password" value="{{ pw }}" onChange="{{ onPw }}" aria-describedby="lpwh" style="width: 100%; box-sizing: border-box; height: 48px; padding: 0 14px; border: 1px solid #7C828D; border-radius: 3px; background: #FFFFFF; color: #121417"><p id="lpwh" role="status" style="margin: 6px 0 0; font-size: 15px; color: {{ pwC }}">{{ pwT }}</p></div></sc-if>
+<div style="display: flex; flex-wrap: wrap; gap: 10px"><button type="submit" style="min-height: 48px; padding: 0 24px; border: 0; border-radius: 3px; background: #0A5A9C; color: #FFFFFF; font-weight: 600; cursor: pointer">저장</button><button type="button" onClick="{{ toggle }}" style="min-height: 48px; padding: 0 20px; border: 1px solid #0A5A9C; border-radius: 3px; background: #FFFFFF; color: #0A5A9C; font-weight: 600; cursor: pointer">취소</button></div>
+</form></sc-if>
 </div>
 </div>
 </section>
@@ -81,7 +90,16 @@ button,a{transition:transform .12s,filter .15s}button:active,a:active{transform:
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1315}}'>
 class Component extends DCLogic {
-  state = { p: 1, sel: 8 };
+  state = { p: 1, sel: 8, lim: 3000000, open: false, draft: '', msg: '', pw: '', need: false };
+  toggle = () => this.setState({ open: !this.state.open, draft: this.state.lim.toLocaleString('ko-KR'), msg: '', pw: '', need: false });
+  num() { return Number(this.state.draft.replace(/[^0-9]/g, '')); }
+  save = (ev) => {
+    ev.preventDefault();
+    const n = this.num();
+    if (n < 1 || n > 10000000) return;
+    if (n > this.state.lim && !this.state.pw) { this.setState({ need: true }); return; }
+    this.setState({ lim: n, open: false, pw: '', need: false, msg: '한도를 바꿨습니다' });
+  };
   calm() { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; }
   play(ms) {
     cancelAnimationFrame(this.raf);
@@ -103,7 +121,14 @@ class Component extends DCLogic {
     let line = 'M50 ' + y(h[0].b);
     h.forEach((x, i) => { if (i) line += 'H' + (i * 100 + 50) + 'V' + y(x.b); });
     line += 'H900';
+    const { lim, open, draft, msg, pw, need } = this.state, n = this.num(), bad = n < 1 || n > 10000000;
+    const man = (v) => v >= 10000 && v % 10000 === 0 ? f(v / 10000) + '만원' : f(v) + '원';
     return {
+      limT: f(lim), left: f(Math.max(0, lim - 50000)), usedW: Math.min(100, 5000000 / lim) + '%', half: man(Math.floor(lim / 2)), full: man(lim), open, exp: open ? 'true' : 'false', draft, msg, toggle: this.toggle, save: this.save,
+      up: !bad && n > lim, pw, onPw: (ev) => this.setState({ pw: ev.target.value, need: false }), pwT: need ? '비밀번호를 입력해 주세요.' : '한도를 올릴 때만 확인합니다.', pwC: need ? '#B04409' : '#5B616B',
+      onDraft: (ev) => { const d = ev.target.value.replace(/[^0-9]/g, '').slice(0, 9); this.setState({ draft: d ? f(Number(d)) : '' }); },
+      picks: [1000000, 3000000, 5000000, 10000000].map((v) => ({ t: man(v), on: () => this.setState({ draft: f(v) }) })),
+      help: bad ? '1원부터 10,000,000원까지 입력할 수 있습니다.' : n < 50000 ? '오늘 이미 50,000원을 보내서, 저장하면 오늘은 더 보낼 수 없습니다.' : '저장하면 바로 적용됩니다. 한 번에 보낼 수 있는 금액은 최대 2,000,000원입니다.', helpC: bad || n < 50000 ? '#B04409' : '#5B616B',
       bal: f(Math.round(150000 * e)), line, area: line + 'V150H50Z', tip: `${s.d} ${s.t}, ${f(s.b)}원`,
       pts: h.map((x, i) => ({
         y: y(x.b) / 150 * 100 + '%', day: x.d.replace('1월 ', ''), aria: `${x.d} ${x.t} 잔액 ${f(x.b)}원`,

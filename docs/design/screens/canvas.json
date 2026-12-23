@@ -23,14 +23,14 @@
    "x": 1360,
    "y": 0,
    "w": 1280,
-   "h": 1240,
+   "h": 1310,
    "title": "2. 계좌 홈",
    "expand": "fill",
    "is_interactive": true
   },
   "Transfer.dc.html": {
    "x": 0,
-   "y": 1450,
+   "y": 1500,
    "w": 1280,
    "h": 930,
    "title": "3. 송금",
@@ -39,7 +39,7 @@
   },
   "History.dc.html": {
    "x": 1360,
-   "y": 1450,
+   "y": 1500,
    "w": 1280,
    "h": 995,
    "title": "4. 거래 내역",
@@ -59,7 +59,7 @@
    "x": 4080,
    "y": 0,
    "w": 1280,
-   "h": 2060,
+   "h": 2120,
    "title": "6. API 문서",
    "expand": "fill",
    "is_interactive": true
