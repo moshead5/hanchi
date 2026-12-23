@@ -27,6 +27,12 @@ docker compose up -d --wait
 프록시나 터널 뒤에서 공개할 때는 `.env`의 `CLIENT_IP_HEADER`에 접속자 IP가 담긴 헤더 이름을 넣습니다. Cloudflare는 `CF-Connecting-IP`입니다.
 비워 두면 모든 접속자를 한 명으로 세어 로그인 횟수 제한에 함께 걸립니다.
 
+### 테스트 데이터
+
+`.env`의 `DEMO_PASSWORD`를 채우고 켜면 테스트 회원 12명(`demo01@example.com`~`demo12@example.com`)과 지난 60일의 충전·송금 약 330건을 한 번만 만듭니다.
+비밀번호는 모두 `DEMO_PASSWORD`이고, 거래는 `demo01`이 가장 많습니다. 실제 서비스 코드로 만들어 원장과 잔액이 맞습니다.
+원장은 지울 수 없으므로 되돌리려면 DB를 백업에서 복구해야 합니다.
+
 ## 화면
 
 Node.js 22가 필요합니다. 백엔드를 먼저 켠 뒤 실행합니다.

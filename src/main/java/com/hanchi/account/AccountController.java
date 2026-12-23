@@ -42,7 +42,7 @@ public class AccountController {
 
     @Operation(summary = "계좌 개설",
             description = "회원당 최대 3개. 잔액 0원, 1일 송금 한도 3,000,000원으로 시작한다.")
-    @ApiErrors(ErrorCode.ACCOUNT_LIMIT_EXCEEDED)
+    @ApiErrors({ErrorCode.MEMBER_LOCKED, ErrorCode.ACCOUNT_LIMIT_EXCEEDED})
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public AccountResponse open(@AuthenticationPrincipal Jwt jwt) {
@@ -66,8 +66,8 @@ public class AccountController {
     @Operation(summary = "1일 송금 한도 변경",
             description = "계좌 주인이 직접 바꾼다. 지금 한도보다 올릴 때는 비밀번호를 다시 확인한다. 바로 적용되며, "
                     + "오늘 이미 보낸 금액도 새 한도에 포함한다.")
-    @ApiErrors({ErrorCode.INVALID_REQUEST, ErrorCode.PASSWORD_MISMATCH, ErrorCode.ACCOUNT_NOT_FOUND,
-            ErrorCode.TOO_MANY_REQUESTS, ErrorCode.TEMPORARILY_BUSY})
+    @ApiErrors({ErrorCode.INVALID_REQUEST, ErrorCode.PASSWORD_MISMATCH, ErrorCode.MEMBER_LOCKED,
+            ErrorCode.ACCOUNT_NOT_FOUND, ErrorCode.TOO_MANY_REQUESTS, ErrorCode.TEMPORARILY_BUSY})
     @PatchMapping("/{accountNo}/daily-limit")
     public AccountDetailResponse changeDailyLimit(@AuthenticationPrincipal Jwt jwt,
             @Parameter(description = "본인 계좌번호 12자리") @PathVariable String accountNo,

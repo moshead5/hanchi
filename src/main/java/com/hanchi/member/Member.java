@@ -1,5 +1,7 @@
 package com.hanchi.member;
 
+import com.hanchi.common.error.BusinessException;
+import com.hanchi.common.error.ErrorCode;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -72,6 +74,16 @@ public class Member {
         return status == MemberStatus.LOCKED;
     }
 
+    public void requireActive() {
+        if (isLocked()) {
+            throw new BusinessException(ErrorCode.MEMBER_LOCKED);
+        }
+    }
+
+    public void changeStatus(MemberStatus status) {
+        this.status = status;
+    }
+
     public Long getId() {
         return id;
     }
@@ -90,5 +102,13 @@ public class Member {
 
     public MemberRole getRole() {
         return role;
+    }
+
+    public MemberStatus getStatus() {
+        return status;
+    }
+
+    public LocalDateTime getCreatedAt() {
+        return createdAt;
     }
 }

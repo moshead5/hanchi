@@ -15,7 +15,7 @@ public record AccountResponse(
         @Schema(description = "계좌 상태", example = "ACTIVE")
         AccountStatus status) {
 
-    static AccountResponse from(Account account) {
+    public static AccountResponse from(Account account) {
         return new AccountResponse(
                 account.getAccountNo(), account.getBalance(), account.getDailyLimit(), account.getStatus());
     }

@@ -4,6 +4,8 @@ hanchi:
   admin:
     email: ""
     password: ""
+  demo:
+    password: ""
   docs:
     public: false
   rate-limit:

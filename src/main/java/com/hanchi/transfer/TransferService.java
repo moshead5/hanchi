@@ -16,6 +16,7 @@ import com.hanchi.ledger.LedgerTransaction;
 import com.hanchi.ledger.LedgerTransactionRepository;
 import com.hanchi.member.Member;
 import com.hanchi.member.MemberRepository;
+import com.hanchi.member.MemberService;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.Optional;
@@ -33,18 +34,21 @@ public class TransferService {
     private final Ledger ledger;
     private final IdempotencyService idempotency;
     private final LockRetry lockRetry;
+    private final MemberService memberService;
     private final PolicyProperties policy;
     private final Clock clock;
 
     public TransferService(AccountRepository accountRepository, MemberRepository memberRepository,
             LedgerTransactionRepository transactionRepository, Ledger ledger,
-            IdempotencyService idempotency, LockRetry lockRetry, PolicyProperties policy, Clock clock) {
+            IdempotencyService idempotency, LockRetry lockRetry, MemberService memberService, PolicyProperties policy,
+            Clock clock) {
         this.accountRepository = accountRepository;
         this.memberRepository = memberRepository;
         this.transactionRepository = transactionRepository;
         this.ledger = ledger;
         this.idempotency = idempotency;
         this.lockRetry = lockRetry;
+        this.memberService = memberService;
         this.policy = policy;
         this.clock = clock;
     }
@@ -85,6 +89,7 @@ public class TransferService {
 
         // 자정 전후로 락을 기다린 거래의 원장 순서와 기준일이 뒤바뀌지 않도록 락을 얻은 뒤 시각을 정한다.
         LocalDateTime now = TimeConfig.now(clock);
+        memberService.requireActive(idempotent.memberId());
         from.requireActive();
         to.requireActive();
         long fee = policy.transferFee();

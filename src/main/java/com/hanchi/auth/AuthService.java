@@ -89,6 +89,12 @@ public class AuthService {
         refreshTokenRepository.revokeOwned(RefreshToken.hash(rawToken), memberId, LocalDateTime.now(clock));
     }
 
+    /** 회원을 잠글 때 쓴다. 이 호출은 영속성 컨텍스트를 비우므로 바꾼 엔티티를 먼저 flush해야 한다. */
+    @Transactional
+    public void revokeAllTokens(Long memberId) {
+        refreshTokenRepository.revokeAll(memberId, LocalDateTime.now(clock));
+    }
+
     private TokenResponse issueTokens(Member member) {
         byte[] bytes = new byte[REFRESH_TOKEN_BYTES];
         random.nextBytes(bytes);

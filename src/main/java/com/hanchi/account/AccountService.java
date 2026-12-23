@@ -54,7 +54,8 @@ public class AccountService {
     public AccountResponse open(Long memberId) {
         return lockRetry.execute(() -> {
             memberRepository.findByIdForUpdate(memberId)
-                    .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
+                    .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED))
+                    .requireActive();
             if (accountRepository.countByMemberId(memberId) >= policy.maxAccountsPerMember()) {
                 throw new BusinessException(ErrorCode.ACCOUNT_LIMIT_EXCEEDED);
             }
@@ -88,6 +89,7 @@ public class AccountService {
             throw new BusinessException(ErrorCode.INVALID_REQUEST,
                     "1일 송금 한도는 1원부터 %,d원까지 설정할 수 있습니다.".formatted(policy.maxDailyLimit()));
         }
+        memberService.requireActive(memberId);
         // BCrypt 계산 동안 계좌를 잠그지 않도록 비밀번호는 락을 잡기 전에 확인한다.
         boolean passwordVerified = dailyLimit > get(memberId, accountNo).dailyLimit()
                 && verifyPassword(memberId, request.password());
