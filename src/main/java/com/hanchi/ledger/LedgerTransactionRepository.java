@@ -11,7 +11,7 @@ public interface LedgerTransactionRepository extends JpaRepository<LedgerTransac
 
     boolean existsByOriginalTxId(Long originalTxId);
 
-    /** 그날 보낸 금액. 수수료는 빼고, 나중에 취소한 송금은 그대로 포함한다. */
+    /** 그날 보낸 금액. 나중에 취소한 송금은 그대로 포함한다. */
     @Query("""
             select coalesce(sum(t.amount), 0) from LedgerTransaction t
             where t.fromAccountId = :accountId and t.businessDate = :businessDate

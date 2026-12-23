@@ -40,6 +40,7 @@ public class LedgerTransaction {
     @Column(nullable = false)
     private long amount;
 
+    /** 지금은 항상 0이다. 수수료가 있던 때의 거래는 원장을 고치지 않으므로 그 값이 남아 있다. */
     @Column(nullable = false)
     private long fee;
 
@@ -57,13 +58,13 @@ public class LedgerTransaction {
     }
 
     LedgerTransaction(String txNo, TransactionType type, Long fromAccountId, Long toAccountId,
-            long amount, long fee, String memo, LocalDateTime now) {
+            long amount, String memo, LocalDateTime now) {
         this.txNo = txNo;
         this.type = type;
         this.fromAccountId = fromAccountId;
         this.toAccountId = toAccountId;
         this.amount = amount;
-        this.fee = fee;
+        this.fee = 0;
         this.memo = memo;
         this.businessDate = now.toLocalDate();
         this.createdAt = now;
