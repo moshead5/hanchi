@@ -1,0 +1,65 @@
+spring:
+  application:
+    name: hanchi
+  config:
+    import: "optional:file:.env[.properties]"
+  datasource:
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/hanchi
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    hikari:
+      # REPEATABLE READ의 스냅샷으로 한도를 합산하는 문제를 막는다. (기획서 4.3)
+      transaction-isolation: TRANSACTION_READ_COMMITTED
+      # 기본값 50초를 기다리면 재시도까지 합쳐 응답이 너무 늦어진다.
+      connection-init-sql: SET SESSION innodb_lock_wait_timeout = 3
+  jackson:
+    deserialization:
+      # 금액에 1.5를 보내면 1로 잘라 처리하지 않고 거절한다.
+      accept-float-as-int: false
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+
+server:
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+springdoc:
+  swagger-ui:
+    # Swagger UI는 토큰 없이 문서를 읽으므로 문서를 공개할 때만 켠다.
+    enabled: ${hanchi.docs.public}
+  # 오류 응답은 OperationDocs가 API별로 넣는다.
+  default-produces-media-type: application/json
+  override-with-generic-response: false
+
+logging:
+  pattern:
+    correlation: "[%X{traceId:-}] "
+
+hanchi:
+  admin:
+    # 관리자가 없을 때만 첫 관리자를 만드는 데 쓴다. 비워 두면 만들지 않는다.
+    email: ${ADMIN_EMAIL:}
+    password: ${ADMIN_PASSWORD:}
+  docs:
+    # false면 /v3/api-docs는 관리자만 읽을 수 있다. 로컬 개발에서만 true로 둔다.
+    public: ${API_DOCS_PUBLIC:false}
+  policy:
+    transfer-fee: 500
+    max-charge-amount: 1000000
+    max-transfer-amount: 2000000
+    default-daily-limit: 3000000
+    # 회원이 직접 올릴 수 있는 최대 1일 한도
+    max-daily-limit: 10000000
+    max-accounts-per-member: 3
+    holder-lookups-per-minute: 20
+  jwt:
+    secret: ${JWT_SECRET}
+    access-token-ttl: 15m
+    refresh-token-ttl: 14d

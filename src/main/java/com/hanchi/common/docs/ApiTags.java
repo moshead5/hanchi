@@ -1,0 +1,12 @@
+package com.hanchi.common.docs;
+
+/** API 문서의 묶음 이름. 기획서 6장의 구분을 따르며, 새 묶음은 여기에 추가한다. */
+public final class ApiTags {
+
+    public static final String MEMBER = "인증·회원";
+    public static final String ACCOUNT = "계좌";
+    public static final String TRANSFER = "충전·송금";
+
+    private ApiTags() {
+    }
+}
