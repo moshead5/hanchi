@@ -9,7 +9,6 @@ import { accountNo, digits, won } from '../format'
 import { useAccounts } from '../useAccounts'
 import { useLoad } from '../useLoad'
 
-const FEE = 500
 const MAX_TRANSFER = 2_000_000
 const STEPS = ['입력', '확인', '완료']
 
@@ -174,7 +173,7 @@ interface FormProps {
 
 function TransferForm({ accountSelect, account, form, setForm, holder, onNext }: FormProps) {
   const { amount } = form
-  const max = Math.max(0, Math.min(account.balance - FEE, account.remainingLimit, MAX_TRANSFER))
+  const max = Math.max(0, Math.min(account.balance, account.remainingLimit, MAX_TRANSFER))
   const frozen = account.status === 'FROZEN'
   let problem = ''
   if (frozen) problem = '동결된 계좌라 송금할 수 없습니다.'
@@ -236,7 +235,7 @@ function TransferForm({ accountSelect, account, form, setForm, holder, onNext }:
           <span className="text-[28px] font-semibold">원</span>
         </div>
         <p id="amount-hint" aria-live="polite" className={`text-[15px] ${problem ? 'text-danger' : 'text-mute'}`}>
-          {problem || `수수료 ${won(FEE)} 별도, 최대 ${won(max)}까지 보낼 수 있습니다.`}
+          {problem || `수수료 없이 최대 ${won(max)}까지 보낼 수 있습니다.`}
         </p>
         <div className="flex flex-wrap gap-2 pt-1.5">
           {picks.map(([name, next]) => (
@@ -266,7 +265,6 @@ function Confirm({ prepared, balance, onBack, onDone }: { prepared: Prepared; ba
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<ApiError>()
   const { body, holder } = prepared
-  const total = body.amount + FEE
 
   async function send() {
     setBusy(true)
@@ -291,9 +289,7 @@ function Confirm({ prepared, balance, onBack, onDone }: { prepared: Prepared; ba
       <Rows
         items={[
           ['받는 계좌', accountNo(body.toAccountNo)],
-          ['수수료', won(FEE)],
-          ['총 출금액', won(total)],
-          ['송금 후 잔액', won(balance - total)],
+          ['송금 후 잔액', won(balance - body.amount)],
           ['메모', body.memo ?? '없음'],
         ]}
       />
@@ -355,7 +351,6 @@ function Done({ prepared, result, onReset }: { prepared: Prepared; result: Trans
       </p>
       <Rows
         items={[
-          ['수수료', won(result.fee)],
           ['송금 후 잔액', won(result.balanceAfter)],
           ['거래번호', <span className="text-[13px]">{result.txNo}</span>],
         ]}
@@ -405,22 +400,19 @@ function Route({ holder, sent = false, tries = 1 }: { holder: string; sent?: boo
 }
 
 function LedgerPreview({ amount, holder, recorded }: { amount: number; holder: string; recorded: boolean }) {
-  const fee = amount ? FEE : 0
-  const total = amount + fee
-  const share = (n: number) => (total ? `${(n / total) * 100}%` : '0%')
+  const width = amount ? '100%' : '0%'
   return (
     <aside className="flex min-w-0 flex-[1_1_340px] flex-col gap-5 bg-mist p-[clamp(20px,3vw,28px)]">
       <div>
         <h2 className="text-xl font-semibold">{recorded ? '원장에 기록됐습니다' : '원장에 이렇게 기록됩니다'}</h2>
         <p className="mt-1 text-[15px] text-mute">보낸 쪽과 받은 쪽의 합은 항상 같습니다.</p>
       </div>
-      <LedgerBar name="나" side="차변" amount={total} width={share(total)} className="rounded-r bg-coral" />
-      <LedgerBar name={holder} side="대변" amount={amount} width={share(amount)} className="rounded-r bg-sea" />
-      <LedgerBar name="수수료 수익" side="대변" amount={fee} width={share(fee)} className="ml-auto min-w-1 bg-sea" />
+      <LedgerBar name="나" side="차변" amount={amount} width={width} className="rounded-r bg-coral" />
+      <LedgerBar name={holder} side="대변" amount={amount} width={width} className="rounded-r bg-sea" />
       <Ruler height={16} className="text-edge" />
       <div className="flex items-baseline justify-between gap-3">
         <span className="font-medium">차변 합계 − 대변 합계</span>
-        <span className="text-[32px] font-bold whitespace-nowrap">{won(total - amount - fee)}</span>
+        <span className="text-[32px] font-bold whitespace-nowrap">{won(0)}</span>
       </div>
     </aside>
   )
