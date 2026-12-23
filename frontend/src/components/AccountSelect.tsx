@@ -19,7 +19,7 @@ export default function AccountSelect({ id, label, accounts, value, onChange }: 
       <select id={id} value={value} onChange={(e) => onChange(e.target.value)} className={input}>
         {accounts.map((a) => (
           <option key={a.accountNo} value={a.accountNo}>
-            {accountNo(a.accountNo)} ({won(a.balance)}){a.status === 'FROZEN' ? ' 동결' : ''}
+            {accountNo(a.accountNo)} ({won(a.balance)}){a.status === 'FROZEN' ? ' 정지' : ''}
           </option>
         ))}
       </select>

@@ -10,7 +10,7 @@ import { useLoad } from '../useLoad'
 
 const METHOD_COLOR: Record<string, string> = { GET: 'text-sea', POST: 'text-[#b04409]' }
 const PERMISSION: Record<Permission, string> = {
-  PUBLIC: '로그인 없이 사용',
+  PUBLIC: '누구나',
   MEMBER: '로그인한 회원',
   ADMIN: '관리자만',
 }
@@ -102,7 +102,7 @@ export default function ApiDocs() {
               <strong className={METHOD_COLOR[selected.method]}>{selected.method}</strong> {selected.path}
             </p>
             <p className="mt-3 max-w-[62ch]">{selected.description}</p>
-            <p className="mt-1.5 text-[15px] text-mute">권한: {PERMISSION[selected.permission]}</p>
+            <p className="mt-1.5 text-[15px] text-mute">쓸 수 있는 사람: {PERMISSION[selected.permission]}</p>
           </div>
           <Runner key={selected.id} endpoint={selected} member={member} setMember={setMember} />
           <section>
@@ -198,7 +198,7 @@ function Runner({ endpoint, member, setMember }: RunnerProps) {
         code: response.ok ? undefined : json?.code,
         replayed: response.headers.get('Idempotency-Replayed') === 'true',
         ms,
-        body: json ? JSON.stringify(json, null, 2) : text || '본문이 없습니다.',
+        body: json ? JSON.stringify(json, null, 2) : text || '돌아온 내용이 없습니다.',
       })
     } catch (e) {
       setError((e as Error).message)
@@ -213,7 +213,7 @@ function Runner({ endpoint, member, setMember }: RunnerProps) {
   return (
     <>
       <section>
-        <h3 className={heading}>요청</h3>
+        <h3 className={heading}>보낼 값</h3>
         <form onSubmit={run} id="run">
           {endpoint.params.map((p) => (
             <div key={p.name} className={row}>
@@ -265,7 +265,7 @@ function Runner({ endpoint, member, setMember }: RunnerProps) {
           </button>
           {KEY in values && (
             <button type="button" onClick={() => set(KEY, crypto.randomUUID())} className={secondary}>
-              새 멱등키 만들기
+              새 중복 방지 키 만들기
             </button>
           )}
           <p className="flex-[1_1_200px] text-sm text-mute">
@@ -284,7 +284,7 @@ function Runner({ endpoint, member, setMember }: RunnerProps) {
                 <strong className={`text-xl font-bold wrap-anywhere ${ok ? '' : 'text-peach'}`}>
                   {outcome.status} {ok ? '성공' : (outcome.code ?? '실패')}
                 </strong>
-                <span className="text-sm text-foam">서버 응답, {outcome.ms}ms</span>
+                <span className="text-sm text-foam">서버가 보낸 결과, {outcome.ms}ms</span>
               </div>
               {outcome.replayed && <p className="mt-2 font-mono text-sm wrap-anywhere">Idempotency-Replayed: true</p>}
               <pre tabIndex={0} aria-label="실행 결과" className={`${code} mt-2.5`}>{outcome.body}</pre>
@@ -294,9 +294,9 @@ function Runner({ endpoint, member, setMember }: RunnerProps) {
       </section>
       {!outcome && (
         <section>
-          <h3 className={heading}>성공 응답 예시, {endpoint.success.status}</h3>
-          <pre tabIndex={0} aria-label="성공 응답 예시" className={`${code} bg-mist px-5 py-4.5`}>
-            {endpoint.success.example || '본문이 없습니다.'}
+          <h3 className={heading}>성공했을 때 결과 예시, {endpoint.success.status}</h3>
+          <pre tabIndex={0} aria-label="성공했을 때 결과 예시" className={`${code} bg-mist px-5 py-4.5`}>
+            {endpoint.success.example || '돌아온 내용이 없습니다.'}
           </pre>
         </section>
       )}
