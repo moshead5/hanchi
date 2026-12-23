@@ -1,7 +1,10 @@
 package com.hanchi.common.config;
 
 import java.time.Clock;
+import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -13,6 +16,16 @@ import org.springframework.context.annotation.Configuration;
 public class TimeConfig {
 
     public static final ZoneId KST = ZoneId.of("Asia/Seoul");
+
+    /** DB의 DATETIME(6)과 같은 정밀도로 맞춰, 응답과 나중에 조회한 값이 달라지지 않게 한다. */
+    public static LocalDateTime now(Clock clock) {
+        return LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
+    }
+
+    /** 응답에 쓰는 +09:00 시각으로 바꾼다. */
+    public static OffsetDateTime toOffset(LocalDateTime kst) {
+        return kst.atZone(KST).toOffsetDateTime();
+    }
 
     @Bean
     Clock clock() {

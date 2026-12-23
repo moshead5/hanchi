@@ -21,6 +21,13 @@ public class MemberService {
         this.clock = clock;
     }
 
+    /** 로그인한 회원이 민감한 설정을 바꿀 때 본인인지 다시 확인한다. */
+    public boolean matchesPassword(Long memberId, String rawPassword) {
+        return memberRepository.findById(memberId)
+                .map(member -> passwordEncoder.matches(rawPassword, member.getPasswordHash()))
+                .orElse(false);
+    }
+
     /** BCrypt 계산 동안 DB 커넥션을 잡지 않도록 메서드 전체를 트랜잭션으로 묶지 않는다. */
     public SignUpResponse signUp(SignUpRequest request) {
         if (memberRepository.existsByEmail(Member.normalizeEmail(request.email()))) {

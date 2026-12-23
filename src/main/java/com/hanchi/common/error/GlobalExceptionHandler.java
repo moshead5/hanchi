@@ -21,7 +21,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(BusinessException.class)
     ResponseEntity<ErrorResponse> handleBusiness(BusinessException e) {
         ErrorCode code = e.errorCode();
-        return ResponseEntity.status(code.status()).body(ErrorResponse.of(code));
+        return ResponseEntity.status(code.status()).body(ErrorResponse.of(code, e.getMessage()));
     }
 
     @ExceptionHandler(Exception.class)

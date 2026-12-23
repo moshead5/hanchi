@@ -4,6 +4,8 @@ package com.hanchi.common.docs;
 public final class ApiTags {
 
     public static final String MEMBER = "인증·회원";
+    public static final String ACCOUNT = "계좌";
+    public static final String TRANSFER = "충전·송금";
 
     private ApiTags() {
     }

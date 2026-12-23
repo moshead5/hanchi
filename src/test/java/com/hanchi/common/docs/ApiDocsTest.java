@@ -12,6 +12,7 @@ import com.hanchi.member.MemberService;
 import com.hanchi.member.SignUpRequest;
 import com.jayway.jsonpath.JsonPath;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
@@ -51,6 +52,10 @@ class ApiDocsTest extends IntegrationTest {
             assertThat(((Map<?, ?>) operation.get("responses")).keySet())
                     .as(api + " 오류 응답")
                     .anySatisfy(code -> assertThat((String) code).startsWith("4"));
+            if (operation.get("parameters") instanceof List<?> parameters) {
+                assertThat(parameters).as(api + " 파라미터")
+                        .allSatisfy(parameter -> assertThat(((Map<?, ?>) parameter).get("description")).isNotNull());
+            }
         }));
 
         Map<String, Map<String, Map<String, Map<String, Object>>>> schemas =
