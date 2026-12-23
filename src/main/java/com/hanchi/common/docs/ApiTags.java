@@ -7,6 +7,7 @@ public final class ApiTags {
     public static final String ACCOUNT = "계좌";
     public static final String TRANSFER = "충전·송금";
     public static final String ADMIN = "관리자";
+    public static final String SETTLEMENT = "정산";
 
     private ApiTags() {
     }

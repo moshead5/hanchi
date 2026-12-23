@@ -14,6 +14,7 @@ import com.hanchi.common.ratelimit.RateLimitProperties;
 import com.hanchi.ledger.Ledger;
 import com.hanchi.ledger.LedgerTransactionRepository;
 import com.hanchi.member.MemberRepository;
+import com.hanchi.settlement.SettlementRepository;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import org.junit.jupiter.api.DisplayName;
@@ -50,6 +51,9 @@ class DemoDataInitializerTest extends MoneyTest {
 
     @Autowired
     RateLimitProperties rateLimit;
+
+    @Autowired
+    SettlementRepository settlementRepository;
 
     @Autowired
     PlatformTransactionManager transactionManager;
@@ -105,6 +109,6 @@ class DemoDataInitializerTest extends MoneyTest {
     private void start(String password) {
         new DemoDataInitializer(new DemoDataProperties(password), memberRepository, passwordEncoder,
                 accountRepository, transactionRepository, ledger, idempotency, lockRetry, policy, rateLimit,
-                transactionManager, clock).run(null);
+                settlementRepository, transactionManager, clock).run(null);
     }
 }

@@ -16,9 +16,6 @@ public record TransferResponse(
         @Schema(description = "보낸 금액(원)", example = "50000")
         long amount,
 
-        @Schema(description = "수수료(원)", example = "500")
-        long fee,
-
         @Schema(description = "송금 직후 내 잔액(원)", example = "150000")
         long balanceAfter,
 
@@ -27,6 +24,6 @@ public record TransferResponse(
 
     static TransferResponse of(LedgerTransaction transaction, long balanceAfter) {
         return new TransferResponse(transaction.getTxNo(), transaction.getType(), transaction.getAmount(),
-                transaction.getFee(), balanceAfter, TimeConfig.toOffset(transaction.getCreatedAt()));
+                balanceAfter, TimeConfig.toOffset(transaction.getCreatedAt()));
     }
 }

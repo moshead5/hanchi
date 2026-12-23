@@ -17,16 +17,16 @@ public record AuditLogResponse(
         @Schema(description = "실행한 관리자 이름", example = "관리자")
         String adminName,
 
-        @Schema(description = "대상 회원 ID. 계좌를 바꿨으면 계좌 주인", example = "12")
+        @Schema(description = "대상 회원 ID. 계좌를 바꿨으면 계좌 주인, 정산 관련이면 null", example = "12")
         Long memberId,
 
-        @Schema(description = "대상 회원 이름", example = "김성원")
+        @Schema(description = "대상 회원 이름. 정산 관련이면 null", example = "김성원")
         String memberName,
 
-        @Schema(description = "대상 계좌번호. 회원을 바꿨으면 null", example = "183920475612")
+        @Schema(description = "대상 계좌번호. 계좌를 바꾼 것이 아니면 null", example = "183920475612")
         String accountNo,
 
-        @Schema(description = "사유", example = "비정상 송금 확인")
+        @Schema(description = "사유. 정산 실행이면 기준일", example = "비정상 송금 확인")
         String reason,
 
         @Schema(description = "실행 시각", example = "2027-01-10T12:30:01+09:00")

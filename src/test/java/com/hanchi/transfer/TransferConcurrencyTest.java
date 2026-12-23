@@ -34,15 +34,15 @@ class TransferConcurrencyTest extends MoneyTest {
         long deadlocksBefore = deadlocks();
         assertThat(runConcurrently(tasks)).isEmpty();
         assertThat(deadlocks()).isEqualTo(deadlocksBefore);
-        assertThat(balance(a)).isEqualTo(1_000_000 - 200 * FEE);
-        assertThat(balance(b)).isEqualTo(1_000_000 - 200 * FEE);
+        assertThat(balance(a)).isEqualTo(1_000_000);
+        assertThat(balance(b)).isEqualTo(1_000_000);
         assertLedgerConsistent();
     }
 
     @Test
     @DisplayName("잔액이 10건분일 때 동시에 50건을 보내면 10건만 성공한다")
     void balanceNeverNegative() throws Exception {
-        User from = user("김한치", 10 * (1_000 + FEE));
+        User from = user("김한치", 10_000);
         User to = user("박문어", 0);
 
         assertThat(runConcurrently(Collections.nCopies(50, () -> transfer(from, to, 1_000))))
