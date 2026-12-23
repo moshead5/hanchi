@@ -157,6 +157,33 @@ class TransferApiTest extends MoneyTest {
     }
 
     @Test
+    @DisplayName("상대방이 이름을 바꿔도 지난 거래에는 거래 당시 이름이 나온다")
+    void nameAtTransaction() throws Exception {
+        User from = user("김한치", 10_000);
+        User to = user("홍길동", 0);
+        String before = JsonPath.read(send(from, from.accountNo(), to.accountNo(), 1L)
+                .andReturn().getResponse().getContentAsString(), "$.txNo");
+        rename(from, "박문어");
+        rename(to, "이오징어");
+        String after = JsonPath.read(send(from, from.accountNo(), to.accountNo(), 1L)
+                .andReturn().getResponse().getContentAsString(), "$.txNo");
+
+        getAs(from, "/api/v1/accounts/" + from.accountNo() + "/entries")
+                .andExpect(jsonPath("$.entries[0].counterpartyName").value("이**어"))
+                .andExpect(jsonPath("$.entries[1].counterpartyName").value("홍*동"));
+        getAs(to, "/api/v1/accounts/" + to.accountNo() + "/entries")
+                .andExpect(jsonPath("$.entries[0].counterpartyName").value("박*어"))
+                .andExpect(jsonPath("$.entries[1].counterpartyName").value("김*치"));
+        getAs(from, "/api/v1/transactions/" + before).andExpect(jsonPath("$.counterpartyName").value("홍*동"));
+        getAs(to, "/api/v1/transactions/" + before).andExpect(jsonPath("$.counterpartyName").value("김*치"));
+        getAs(from, "/api/v1/transactions/" + after).andExpect(jsonPath("$.counterpartyName").value("이**어"));
+    }
+
+    private void rename(User user, String name) {
+        jdbc.sql("update member set name = ? where id = ?").param(name).param(user.id()).update();
+    }
+
+    @Test
     @DisplayName("수수료가 있던 때의 송금은 낸 수수료가 보낸 사람에게만 보이고 원장도 맞는다")
     void oldTransferWithFee() throws Exception {
         User from = user("김한치", 100_000);
