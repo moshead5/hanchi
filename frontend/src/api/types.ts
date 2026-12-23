@@ -87,11 +87,18 @@ export interface MemberPage {
 
 export interface AuditLog {
   logId: number
-  action: 'MEMBER_LOCK' | 'MEMBER_UNLOCK' | 'ACCOUNT_FREEZE' | 'ACCOUNT_UNFREEZE'
+  action:
+    | 'MEMBER_LOCK'
+    | 'MEMBER_UNLOCK'
+    | 'ACCOUNT_FREEZE'
+    | 'ACCOUNT_UNFREEZE'
+    | 'SETTLEMENT_RUN'
+    | 'DIFF_RESOLVE'
   adminId: number
   adminName: string
-  memberId: number
-  memberName: string
+  /** 정산 기록에는 회원이 없다. */
+  memberId: number | null
+  memberName: string | null
   accountNo: string | null
   reason: string
   createdAt: string
@@ -101,4 +108,42 @@ export interface AuditPage {
   logs: AuditLog[]
   nextCursor: number | null
   hasNext: boolean
+}
+
+export type SettlementStatus = 'RUNNING' | 'COMPLETED' | 'MISMATCH' | 'FAILED'
+
+export interface Settlement {
+  businessDate: string
+  status: SettlementStatus
+  chargeAmount: number
+  transferCount: number
+  transferAmount: number
+  reversalAmount: number
+  feeAmount: number
+  debitTotal: number
+  creditTotal: number
+  /** 아직 조치하지 않은 불일치 수 */
+  diffCount: number
+  startedAt: string
+  finishedAt: string | null
+}
+
+export interface Diff {
+  id: number
+  checkType: 'V1' | 'V2' | 'V3' | 'V4'
+  accountNo: string | null
+  txNo: string | null
+  expected: number
+  actual: number
+  resolution: string | null
+  resolvedAt: string | null
+}
+
+export interface SettlementDetail {
+  settlement: Settlement
+  accountCount: number
+  cashBalance: number
+  memberBalance: number
+  feeBalance: number
+  diffs: Diff[]
 }
