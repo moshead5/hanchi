@@ -4,6 +4,7 @@ import com.hanchi.account.AccountRepository;
 import com.hanchi.account.AccountService;
 import com.hanchi.common.config.PolicyProperties;
 import com.hanchi.common.config.TimeConfig;
+import com.hanchi.common.db.AccountGate;
 import com.hanchi.common.db.LockRetry;
 import com.hanchi.common.idempotency.IdempotencyService;
 import com.hanchi.common.ratelimit.RateLimitProperties;
@@ -75,7 +76,7 @@ class DemoDataInitializer implements ApplicationRunner {
     DemoDataInitializer(DemoDataProperties properties, MemberRepository memberRepository,
             PasswordEncoder passwordEncoder, AccountRepository accountRepository,
             LedgerTransactionRepository transactionRepository, Ledger ledger, IdempotencyService idempotency,
-            LockRetry lockRetry, PolicyProperties policy, RateLimitProperties rateLimit,
+            AccountGate accountGate, LockRetry lockRetry, PolicyProperties policy, RateLimitProperties rateLimit,
             SettlementRepository settlementRepository, PlatformTransactionManager transactionManager, Clock clock) {
         this.properties = properties;
         this.memberRepository = memberRepository;
@@ -84,9 +85,9 @@ class DemoDataInitializer implements ApplicationRunner {
         this.accountService = new AccountService(accountRepository, memberRepository, memberService,
                 transactionRepository, lockRetry, policy, demoClock);
         this.chargeService = new ChargeService(
-                accountRepository, ledger, idempotency, lockRetry, memberService, policy, demoClock);
+                accountRepository, ledger, idempotency, accountGate, lockRetry, memberService, policy, demoClock);
         this.transferService = new TransferService(accountRepository, transactionRepository,
-                ledger, idempotency, lockRetry, memberService, policy, demoClock);
+                ledger, idempotency, accountGate, lockRetry, memberService, policy, demoClock);
         this.transaction = new TransactionTemplate(transactionManager);
         this.policy = policy;
         this.clock = clock;
