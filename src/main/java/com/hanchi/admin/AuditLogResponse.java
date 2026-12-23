@@ -26,7 +26,7 @@ public record AuditLogResponse(
         @Schema(description = "대상 계좌번호. 계좌를 바꾼 것이 아니면 null", example = "183920475612")
         String accountNo,
 
-        @Schema(description = "사유. 정산 실행이면 기준일", example = "비정상 송금 확인")
+        @Schema(description = "사유. 정산 실행이면 정산 날짜", example = "비정상 송금 확인")
         String reason,
 
         @Schema(description = "실행 시각", example = "2027-01-10T12:30:01+09:00")

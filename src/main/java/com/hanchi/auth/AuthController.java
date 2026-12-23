@@ -48,8 +48,8 @@ public class AuthController {
         return response;
     }
 
-    @Operation(summary = "토큰 재발급",
-            description = "기존 Refresh Token은 즉시 폐기한다. 폐기된 토큰이 다시 들어오면 그 회원의 토큰을 모두 폐기한다.")
+    @Operation(summary = "토큰 다시 받기",
+            description = "기존 Refresh Token은 바로 못 쓰게 한다. 못 쓰게 된 토큰이 다시 들어오면 그 회원의 토큰을 모두 못 쓰게 한다.")
     @ApiErrors({ErrorCode.INVALID_REQUEST, ErrorCode.TOKEN_INVALID})
     @PostMapping("/refresh")
     public TokenResponse refresh(@Valid @RequestBody RefreshTokenRequest request) {
@@ -69,7 +69,7 @@ public class AuthController {
         return authService.changePassword(Long.valueOf(jwt.getSubject()), request);
     }
 
-    @Operation(summary = "로그아웃", description = "전달한 Refresh Token을 폐기한다.")
+    @Operation(summary = "로그아웃", description = "보낸 Refresh Token을 못 쓰게 한다.")
     @ApiErrors(ErrorCode.INVALID_REQUEST)
     @SecurityRequirement(name = OpenApiConfig.BEARER)
     @PostMapping("/logout")

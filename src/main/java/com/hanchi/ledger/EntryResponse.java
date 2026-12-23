@@ -6,7 +6,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.OffsetDateTime;
 
 public record EntryResponse(
-        @Schema(description = "분개 ID", example = "9012")
+        @Schema(description = "거래 내역 ID", example = "9012")
         Long entryId,
 
         @Schema(description = "거래번호", example = "01KD5B3V7Q8M2N4P6R9S1T5W0X")
