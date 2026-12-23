@@ -71,7 +71,7 @@ hanchi:
     # 같은 접속자가 같은 이메일로 연달아 틀린 횟수. 성공하면 초기화한다.
     login-failure: { limit: 5, window: 15m }
     sign-up-per-ip: { limit: 10, window: 1h }
-    # 로그인한 회원이 한도를 올릴 때 비밀번호를 연달아 틀린 횟수
+    # 로그인한 회원이 한도를 올리거나 비밀번호를 바꿀 때 연달아 틀린 횟수
     password-check: { limit: 5, window: 15m }
   policy:
     max-charge-amount: 1000000

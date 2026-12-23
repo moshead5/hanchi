@@ -157,6 +157,15 @@ export async function login(email: string, password: string) {
   })
 }
 
+/** 비밀번호를 바꾸면 서버가 모든 기기의 토큰을 없애므로, 함께 받은 새 토큰으로 로그인을 이어 간다. */
+export async function changePassword(currentPassword: string, newPassword: string) {
+  const { accessToken, refreshToken } = await api<Tokens>('/api/v1/auth/password', {
+    method: 'PUT',
+    body: { currentPassword, newPassword },
+  })
+  if (session) setSession({ ...session, accessToken, refreshToken })
+}
+
 /** 서버의 토큰 폐기에 실패해도 이 창에서는 로그아웃한다. */
 export async function logout() {
   let revoked: string | undefined

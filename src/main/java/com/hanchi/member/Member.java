@@ -84,6 +84,14 @@ public class Member {
         this.status = status;
     }
 
+    void changeName(String name) {
+        this.name = name;
+    }
+
+    public void changePassword(String passwordHash) {
+        this.passwordHash = passwordHash;
+    }
+
     public Long getId() {
         return id;
     }
