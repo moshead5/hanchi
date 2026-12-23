@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.jayway.jsonpath.JsonPath;
 import java.io.IOException;
 import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -20,28 +21,33 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BooleanSupplier;
-import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.jdbc.datasource.DriverManagerDataSource;
-import org.testcontainers.mysql.MySQLContainer;
 
-/** 서버 프로세스를 정말로 강제 종료한다. ./gradlew crashTest로만 실행한다. */
+/** 서버와 MySQL을 정말로 강제 종료한다. ./gradlew crashTest로만 실행한다. */
 @Tag("crash")
 class CrashTest {
 
-    private static final MySQLContainer MYSQL = new MySQLContainer("mysql:8.4");
     private static final int USERS = 10;
     private static final int CLIENTS = 32;
     /** 커밋한 직후, 응답하기 전에 죽는 경우까지 나오도록 여러 번 죽인다. */
     private static final int KILLS = 5;
     private static final int ACKED_PER_KILL = 300;
     private static final int ACCOUNTS = 100_000;
-    private static JdbcClient jdbc;
+    private static final Duration DATABASE_DOWN = Duration.ofSeconds(2);
+    /** 서버가 DB 연결을 기다리는 시간(5초)보다 길게 꺼 둔다. */
+    private static final Duration DATABASE_DOWN_LONG = Duration.ofSeconds(8);
+    private CrashableMySql mysql;
+    private JdbcClient jdbc;
 
     private record User(String token, String accountNo) {
     }
@@ -49,11 +55,16 @@ class CrashTest {
     private record Transfer(String key, int from, int to, long amount) {
     }
 
-    @BeforeAll
-    static void startDatabase() {
-        MYSQL.start();
-        jdbc = JdbcClient.create(new DriverManagerDataSource(
-                MYSQL.getJdbcUrl(), MYSQL.getUsername(), MYSQL.getPassword()));
+    @BeforeEach
+    void startDatabase() throws IOException {
+        mysql = new CrashableMySql();
+        mysql.start();
+        jdbc = mysql.jdbc();
+    }
+
+    @AfterEach
+    void stopDatabase() {
+        mysql.stop();
     }
 
     @Test
@@ -63,7 +74,7 @@ class CrashTest {
         Queue<Transfer> sent = new ConcurrentLinkedQueue<>();
         Map<String, String> acked = new ConcurrentHashMap<>();
         for (int kill = 1; kill <= KILLS; kill++) {
-            try (ServerProcess server = ServerProcess.start(MYSQL)) {
+            try (ServerProcess server = ServerProcess.start(mysql)) {
                 while (users.size() < USERS) {
                     users.add(createUser(server));
                 }
@@ -77,38 +88,86 @@ class CrashTest {
         assertThat(committed).as("응답한 송금은 하나도 사라지지 않는다").isGreaterThanOrEqualTo(acked.size());
         assertLedgerConsistent();
 
-        long[] expected = new long[USERS];
-        Arrays.fill(expected, 1_000_000);
-        try (ServerProcess server = ServerProcess.start(MYSQL)) {
-            for (Transfer transfer : sent) {
-                HttpResponse<String> response = send(server, users, transfer);
-                assertThat(response.statusCode()).as(response.body()).isEqualTo(201);
-                if (acked.containsKey(transfer.key())) {
-                    assertThat(JsonPath.<String>read(response.body(), "$.txNo")).isEqualTo(acked.get(transfer.key()));
-                }
-                expected[transfer.from()] -= transfer.amount();
-                expected[transfer.to()] += transfer.amount();
-            }
+        try (ServerProcess server = ServerProcess.start(mysql)) {
+            resendAll(server, users, sent, acked);
         }
-        assertThat(transferCount()).isEqualTo(sent.size());
-        for (int i = 0; i < USERS; i++) {
-            assertThat(jdbc.sql("select balance from account where account_no = ?").param(users.get(i).accountNo())
-                    .query(Long.class).single()).isEqualTo(expected[i]);
-        }
-        assertLedgerConsistent();
         System.out.printf("다시 켜고 %d건을 모두 재전송한 뒤 송금 %d건, 오차 0원%n", sent.size(), transferCount());
+    }
+
+    @Test
+    @DisplayName("송금이 몰리는 중에 MySQL이 죽어도, 서버를 다시 켜지 않고 이어지며 모든 송금이 정확히 한 번만 된다")
+    void killDatabaseDuringTransfers() throws Exception {
+        List<User> users = new ArrayList<>();
+        Queue<Transfer> sent = new ConcurrentLinkedQueue<>();
+        Map<String, String> acked = new ConcurrentHashMap<>();
+        Map<String, Integer> failed = new ConcurrentHashMap<>();
+        AtomicLong slowestFailure = new AtomicLong();
+        AtomicBoolean stopped = new AtomicBoolean();
+        assertThat(jdbc.sql("select concat(@@innodb_flush_log_at_trx_commit, @@sync_binlog)")
+                .query(String.class).single()).as("커밋할 때마다 디스크에 쓴다").isEqualTo("11");
+        try (ServerProcess server = ServerProcess.start(mysql);
+                ExecutorService clients = Executors.newFixedThreadPool(CLIENTS)) {
+            while (users.size() < USERS) {
+                users.add(createUser(server));
+            }
+            List<Future<?>> running = new ArrayList<>();
+            for (int i = 0; i < CLIENTS; i++) {
+                running.add(clients.submit(() -> {
+                    while (!stopped.get()) {
+                        Transfer transfer = randomTransfer();
+                        sent.add(transfer);
+                        long start = System.nanoTime();
+                        HttpResponse<String> response = send(server, users, transfer);
+                        if (response.statusCode() == 201) {
+                            acked.put(transfer.key(), JsonPath.read(response.body(), "$.txNo"));
+                        } else {
+                            failed.put(transfer.key(), response.statusCode());
+                            slowestFailure.accumulateAndGet(
+                                    TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start), Math::max);
+                        }
+                    }
+                    return null;
+                }));
+            }
+            try {
+                for (int kill = 1; kill <= KILLS; kill++) {
+                    awaitAcked(acked, ACKED_PER_KILL, running);
+                    mysql.kill();
+                    Thread.sleep(kill == KILLS ? DATABASE_DOWN_LONG : DATABASE_DOWN);
+                    mysql.restart();
+                }
+                awaitAcked(acked, ACKED_PER_KILL, running);
+            } finally {
+                stopped.set(true);
+            }
+            for (Future<?> client : running) {
+                client.get();
+            }
+
+            long committed = transferCount();
+            List<String> notProcessed = failed.keySet().stream().filter(key -> failed.get(key) == 503).toList();
+            System.out.printf("MySQL 강제 종료 %d번. 보낸 요청 %d건, 성공 응답 %d건, 실패 응답 %d건(503 %d건, 이미 송금된 것 %d건), "
+                            + "가장 늦은 실패 응답 %,dms%n",
+                    KILLS, sent.size(), acked.size(), failed.size(), notProcessed.size(), committed - acked.size(),
+                    slowestFailure.get());
+            assertThat(failed.values()).as("처리하지 않았으면 503, 결과를 모르면 500").containsOnly(500, 503);
+            assertThat(jdbc.sql("select count(*) from idempotency_key where idem_key in (:keys)")
+                    .param("keys", notProcessed).query(Long.class).single()).as("503인데 송금된 요청").isZero();
+            assertThat(slowestFailure.get()).as("DB가 꺼져 있어도 오래 붙잡지 않는다").isLessThan(12_000);
+            assertThat(committed).as("성공으로 응답한 송금은 하나도 사라지지 않는다").isGreaterThanOrEqualTo(acked.size());
+            assertLedgerConsistent();
+
+            resendAll(server, users, sent, acked);
+            System.out.printf("%d건을 모두 재전송한 뒤 송금 %d건, 오차 0원%n", sent.size(), transferCount());
+        }
     }
 
     @Test
     @DisplayName("계좌 10만 개를 정산하는 중에 서버가 죽어도, 다시 켜면 이어서 끝내고 마감 잔액이 맞는다")
     void killDuringSettlement() throws Exception {
-        try (ServerProcess server = ServerProcess.start(MYSQL)) {
-            server.kill(); // 테이블만 만든다.
-        }
-        LocalDate date = LocalDateTime.now(ZoneId.of("Asia/Seoul")).minusMinutes(30).toLocalDate().minusDays(1);
-        createChargedAccounts(date);
+        LocalDate date = prepareSettlement();
 
-        try (ServerProcess server = ServerProcess.start(MYSQL)) {
+        try (ServerProcess server = ServerProcess.start(mysql)) {
             await(() -> closedAccounts(date) >= ACCOUNTS / 5);
             server.kill();
         }
@@ -116,15 +175,10 @@ class CrashTest {
         assertThat(closedBeforeRestart).isBetween(ACCOUNTS / 5L, ACCOUNTS - 1L);
         assertThat(status(date)).isEqualTo("RUNNING");
 
-        try (ServerProcess server = ServerProcess.start(MYSQL)) {
+        try (ServerProcess server = ServerProcess.start(mysql)) {
             await(() -> status(date).equals("COMPLETED"));
         }
-        assertThat(jdbc.sql("""
-                select count(*) from account a left join account_daily_balance b
-                    on b.account_id = a.id and b.business_date = ?
-                where a.type = 'USER' and a.created_at < ? and (b.closing is null or b.closing <> a.balance)""")
-                .param(date).param(date.plusDays(1)).query(Long.class).single()).as("마감 잔액이 다른 계좌").isZero();
-        assertThat(jdbc.sql("select count(*) from reconciliation_diff").query(Long.class).single()).isZero();
+        assertClosingsCorrect(date);
         List<Long> written = jdbc.sql("""
                 select write_count from BATCH_STEP_EXECUTION where step_name = 'closeAccounts'
                 order by step_execution_id""").query(Long.class).list();
@@ -133,6 +187,84 @@ class CrashTest {
         assertThat(written.stream().mapToLong(Long::longValue).sum()).as("누락과 중복 없음").isEqualTo(closedAccounts(date));
         System.out.printf("%d개를 마감한 뒤 강제 종료, 다시 켜고 남은 %d개만 처리, 불일치 0건%n",
                 written.getFirst(), written.getLast());
+    }
+
+    @Test
+    @DisplayName("계좌 10만 개를 정산하는 중에 MySQL이 두 번 죽어도, 서버를 다시 켜지 않고 스스로 다시 정산해 끝내고 마감 잔액이 맞는다")
+    void killDatabaseDuringSettlement() throws Exception {
+        LocalDate date = prepareSettlement();
+        try (ServerProcess server = ServerProcess.start(mysql)) {
+            for (int kill = 1; kill <= 2; kill++) {
+                long target = ACCOUNTS * kill / 4L;
+                await(() -> closedAccounts(date) >= target);
+                mysql.kill();
+                Thread.sleep(DATABASE_DOWN);
+                mysql.restart();
+                await(this::databaseUp);
+                assertThat(closedAccounts(date)).as("정산 도중에 죽어야 의미가 있다").isBetween(target, ACCOUNTS - 1L);
+            }
+            await(() -> status(date).equals("COMPLETED"));
+        }
+        assertClosingsCorrect(date);
+        List<String> steps = jdbc.sql("""
+                select concat(s.status, ' ', s.write_count) from BATCH_STEP_EXECUTION s
+                where s.step_name = 'closeAccounts' order by s.step_execution_id""").query(String.class).list();
+        System.out.printf("정산 중 MySQL 강제 종료 2번. 시도별 마감한 계좌 %s, 불일치 0건%n", steps);
+    }
+
+    /** 보낸 요청을 모두 같은 키로 다시 보내고, 송금마다 정확히 한 번씩만 반영됐는지 확인한다. */
+    private void resendAll(ServerProcess server, List<User> users, Queue<Transfer> sent, Map<String, String> acked)
+            throws Exception {
+        long[] expected = new long[USERS];
+        Arrays.fill(expected, 1_000_000);
+        for (Transfer transfer : sent) {
+            HttpResponse<String> response = send(server, users, transfer);
+            assertThat(response.statusCode()).as(response.body()).isEqualTo(201);
+            if (acked.containsKey(transfer.key())) {
+                assertThat(JsonPath.<String>read(response.body(), "$.txNo")).isEqualTo(acked.get(transfer.key()));
+            }
+            expected[transfer.from()] -= transfer.amount();
+            expected[transfer.to()] += transfer.amount();
+        }
+        assertThat(transferCount()).isEqualTo(sent.size());
+        for (int i = 0; i < USERS; i++) {
+            assertThat(jdbc.sql("select balance from account where account_no = ?").param(users.get(i).accountNo())
+                    .query(Long.class).single()).isEqualTo(expected[i]);
+        }
+        assertLedgerConsistent();
+    }
+
+    /** 어제 충전한 계좌 10만 개를 만들고 정산할 날짜를 돌려준다. */
+    private LocalDate prepareSettlement() throws Exception {
+        try (ServerProcess server = ServerProcess.start(mysql)) {
+            server.kill(); // 테이블만 만든다.
+        }
+        LocalDate date = LocalDateTime.now(ZoneId.of("Asia/Seoul")).minusMinutes(30).toLocalDate().minusDays(1);
+        createChargedAccounts(date);
+        return date;
+    }
+
+    private void assertClosingsCorrect(LocalDate date) {
+        assertThat(jdbc.sql("""
+                select count(*) from account a left join account_daily_balance b
+                    on b.account_id = a.id and b.business_date = ?
+                where a.type = 'USER' and a.created_at < ? and (b.closing is null or b.closing <> a.balance)""")
+                .param(date).param(date.plusDays(1)).query(Long.class).single()).as("마감 잔액이 다른 계좌").isZero();
+        assertThat(jdbc.sql("select count(*) from reconciliation_diff").query(Long.class).single()).isZero();
+    }
+
+    private static void awaitAcked(Map<String, String> acked, int more, List<Future<?>> clients)
+            throws InterruptedException {
+        int target = acked.size() + more;
+        await(() -> acked.size() >= target || clients.stream().anyMatch(Future::isDone));
+    }
+
+    private boolean databaseUp() {
+        try {
+            return jdbc.sql("select 1").query(Integer.class).single() == 1;
+        } catch (DataAccessException e) {
+            return false;
+        }
     }
 
     private static void transferUntilKilled(ServerProcess server, List<User> users, Queue<Transfer> sent,
@@ -196,7 +328,7 @@ class CrashTest {
     }
 
     /** 계좌마다 1,000원 이상을 한 번씩 충전한 원장을 만든다. */
-    private static void createChargedAccounts(LocalDate date) {
+    private void createChargedAccounts(LocalDate date) {
         jdbc.sql("""
                 insert into member (email, password_hash, name, role, status, created_at)
                 values ('settlement@example.com', '-', '정산', 'USER', 'ACTIVE', :date)""").param("date", date).update();
@@ -224,16 +356,16 @@ class CrashTest {
         }
     }
 
-    private static long transferCount() {
+    private long transferCount() {
         return jdbc.sql("select count(*) from ledger_transaction where type = 'TRANSFER'").query(Long.class).single();
     }
 
-    private static long closedAccounts(LocalDate date) {
+    private long closedAccounts(LocalDate date) {
         return jdbc.sql("select count(*) from account_daily_balance where business_date = ?")
                 .param(date).query(Long.class).single();
     }
 
-    private static String status(LocalDate date) {
+    private String status(LocalDate date) {
         return jdbc.sql("select status from daily_settlement where business_date = ?")
                 .param(date).query(String.class).optional().orElse("NONE");
     }
@@ -248,7 +380,7 @@ class CrashTest {
         throw new AssertionError("2분 안에 끝나지 않았습니다.");
     }
 
-    private static void assertLedgerConsistent() {
+    private void assertLedgerConsistent() {
         assertThat(jdbc.sql("""
                 select count(*) from (select transaction_id from ledger_entry group by transaction_id
                     having sum(if(side = 'DEBIT', amount, -amount)) <> 0) t""").query(Long.class).single())

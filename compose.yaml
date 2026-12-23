@@ -1,6 +1,8 @@
 services:
   mysql:
     image: mysql:8.4
+    # MySQL이 죽거나 장비를 다시 켜면 자동으로 다시 켠다.
+    restart: unless-stopped
     ports:
       - "127.0.0.1:${DB_PORT:-3306}:3306"
     environment:

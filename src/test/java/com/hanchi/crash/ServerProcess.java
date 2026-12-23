@@ -41,6 +41,7 @@ class ServerProcess implements AutoCloseable {
                 "--spring.datasource.url=" + mysql.getJdbcUrl(),
                 "--spring.datasource.username=" + mysql.getUsername(),
                 "--hanchi.settlement.auto=true",
+                "--hanchi.settlement.check-cron=*/5 * * * * *",
                 "--hanchi.rate-limit.sign-up-per-ip.limit=1000",
                 "--hanchi.rate-limit.login-per-ip.limit=1000"));
         // 명령줄 길이 제한(Windows)과 비밀번호 노출을 피하려고 환경 변수로 넘긴다.
