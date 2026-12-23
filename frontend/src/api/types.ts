@@ -3,6 +3,7 @@ export interface Me {
   email: string
   name: string
   role: 'USER' | 'ADMIN'
+  createdAt: string
 }
 
 export type AccountStatus = 'ACTIVE' | 'FROZEN'

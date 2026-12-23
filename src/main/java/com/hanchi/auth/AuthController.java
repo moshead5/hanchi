@@ -14,6 +14,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -53,6 +54,19 @@ public class AuthController {
     @PostMapping("/refresh")
     public TokenResponse refresh(@Valid @RequestBody RefreshTokenRequest request) {
         return authService.refresh(request.refreshToken());
+    }
+
+    @Operation(summary = "비밀번호 변경",
+            description = "지금 비밀번호를 확인하고 바꾼다. 모든 기기의 Refresh Token을 없애고 이 기기가 쓸 토큰을 새로 준다. "
+                    + "다른 기기는 가지고 있던 Access Token이 만료되면(최대 15분) 로그아웃된다. "
+                    + "1일 한도를 올릴 때와 합쳐 연달아 5번 틀리면 15분 동안 막는다.")
+    @ApiErrors({ErrorCode.INVALID_REQUEST, ErrorCode.PASSWORD_MISMATCH, ErrorCode.MEMBER_LOCKED,
+            ErrorCode.TOO_MANY_REQUESTS, ErrorCode.TEMPORARILY_BUSY})
+    @SecurityRequirement(name = OpenApiConfig.BEARER)
+    @PutMapping("/password")
+    public TokenResponse changePassword(
+            @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody ChangePasswordRequest request) {
+        return authService.changePassword(Long.valueOf(jwt.getSubject()), request);
     }
 
     @Operation(summary = "로그아웃", description = "전달한 Refresh Token을 폐기한다.")

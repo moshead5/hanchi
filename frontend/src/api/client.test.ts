@@ -6,7 +6,7 @@ vi.stubGlobal('sessionStorage', {
   setItem: (k: string, v: string) => store.set(k, v),
   removeItem: (k: string) => store.delete(k),
 })
-const { api, ApiError, getSession, logout, setSession } = await import('./client')
+const { api, ApiError, changePassword, getSession, logout, setSession } = await import('./client')
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status })
 const tokenOf = (init?: RequestInit) => (init?.headers as Record<string, string>).Authorization
@@ -85,5 +85,11 @@ describe('api', () => {
     await logout()
     expect(revoked).toContain('r2')
     expect(getSession()).toBeNull()
+  })
+
+  it('비밀번호를 바꾸면 함께 받은 새 토큰으로 로그인을 이어 간다', async () => {
+    server(() => json(200, { accessToken: 'new', refreshToken: 'r2', expiresIn: 900 }))
+    await changePassword('old-password', 'new-password')
+    expect(getSession()).toEqual({ email: 'a@example.com', role: 'MEMBER', accessToken: 'new', refreshToken: 'r2' })
   })
 })
