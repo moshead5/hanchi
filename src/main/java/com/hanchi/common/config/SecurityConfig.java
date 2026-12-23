@@ -11,6 +11,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -33,7 +34,8 @@ public class SecurityConfig {
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, JsonMapper jsonMapper,
-            @Value("${hanchi.docs.public}") boolean docsPublic) throws Exception {
+            @Value("${hanchi.docs.public}") boolean docsPublic,
+            @Value("${management.server.port:}") Integer managementPort) throws Exception {
         AuthenticationEntryPoint unauthorized =
                 (request, response, e) -> write(response, jsonMapper, ErrorCode.UNAUTHORIZED);
         AccessDeniedHandler forbidden =
@@ -53,6 +55,10 @@ public class SecurityConfig {
                     auth.requestMatchers(HttpMethod.POST,
                                 "/api/v1/members", "/api/v1/auth/login", "/api/v1/auth/refresh").permitAll()
                         .requestMatchers("/actuator/health/**").permitAll()
+                        // 측정값은 따로 연 관리 포트로 들어온 요청에만 준다. 서비스 포트에서는 관리자도 볼 수 없다.
+                        .requestMatchers("/actuator/**").access((authentication, context) ->
+                                new AuthorizationDecision(managementPort != null
+                                        && context.getRequest().getLocalPort() == managementPort))
                         .requestMatchers("/api/v1/admin/**", "/v3/api-docs/**").hasRole("ADMIN")
                         .anyRequest().authenticated();
                 })

@@ -1,0 +1,14 @@
+global:
+  scrape_interval: 5s
+
+scrape_configs:
+  - job_name: hanchi
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["app:9090"]
+  - job_name: mysql
+    static_configs:
+      - targets: ["mysqld-exporter:9104"]
+  - job_name: host
+    static_configs:
+      - targets: ["node-exporter:9100"]

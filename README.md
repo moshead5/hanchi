@@ -71,6 +71,8 @@ Testcontainers가 MySQL을 직접 띄우므로 Docker만 켜져 있으면 됩니
 
 락 전략 비교의 방법과 결과는 [docs/performance/lock-strategy.md](docs/performance/lock-strategy.md)에 있습니다.
 
+실제 서버에 초당 송금을 보내 처리량과 응답 시간을 재는 방법은 [docs/performance/load-test.md](docs/performance/load-test.md)에 있습니다.
+
 화면은 `frontend`에서 `npm test`로 실행합니다.
 
 ## 진행 상황
@@ -80,7 +82,7 @@ Testcontainers가 MySQL을 직접 띄우므로 Docker만 켜져 있으면 됩니
 | 1 | 프로젝트 구성, Flyway, CI, 회원·인증 | 구현 |
 | 2 | 계좌, 충전, 원장, 송금, 거래 내역 | 구현 |
 | 3 | 락 전략 비교, 멱등성, 동시성 테스트 | 락 전략 측정 남음 |
-| 4 | 배포, HTTPS, 모니터링, 1차 부하 측정 | 예정 |
+| 4 | 배포, HTTPS, 모니터링, 1차 부하 측정 | 부하 측정 준비 완료, 측정 남음 |
 | 5 | Outbox, Kafka, 알림, 송금 취소 | 예정 |
 | 6 | 정산 배치, 대사, 재시작 | 구현 |
 | 7 | 병목 개선, 2차 부하 측정 | 예정 |
