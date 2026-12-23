@@ -55,16 +55,19 @@ public class TransferService {
     public IdempotentResult<TransferResponse> transfer(
             Long memberId, String idempotencyKey, TransferRequest request) {
         IdempotentRequest idempotent = idempotency.request(memberId, idempotencyKey, OPERATION, request);
-        return accountGate.execute(request.fromAccountNo(), request.toAccountNo(), () -> idempotency.execute(idempotent, TransferResponse.class, () -> {
-            if (request.fromAccountNo().equals(request.toAccountNo())) {
-                throw new BusinessException(ErrorCode.SAME_ACCOUNT);
-            }
-            if (request.amount() > policy.maxTransferAmount()) {
-                throw new BusinessException(ErrorCode.INVALID_REQUEST,
-                        "한 번에 %,d원까지 보낼 수 있습니다.".formatted(policy.maxTransferAmount()));
-            }
-            return lockRetry.execute(() -> transferInTransaction(idempotent, request));
-        }));
+        return accountGate.execute(request.fromAccountNo(), request.toAccountNo(),
+                () -> idempotency.execute(idempotent, TransferResponse.class, () -> process(idempotent, request)));
+    }
+
+    private IdempotentResult<TransferResponse> process(IdempotentRequest idempotent, TransferRequest request) {
+        if (request.fromAccountNo().equals(request.toAccountNo())) {
+            throw new BusinessException(ErrorCode.SAME_ACCOUNT);
+        }
+        if (request.amount() > policy.maxTransferAmount()) {
+            throw new BusinessException(ErrorCode.INVALID_REQUEST,
+                    "한 번에 %,d원까지 보낼 수 있습니다.".formatted(policy.maxTransferAmount()));
+        }
+        return lockRetry.execute(() -> transferInTransaction(idempotent, request));
     }
 
     private IdempotentResult<TransferResponse> transferInTransaction(
