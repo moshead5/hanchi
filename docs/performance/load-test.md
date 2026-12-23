@@ -13,15 +13,21 @@ Windows PC (k6) ── 내부망 ──▶ 미니PC: 앱 서버 ─▶ MySQL
 
 ## 1. 미니PC에서 켜기
 
-`lockBenchmark`가 끝난 뒤에 시작한다. 저장소를 받은 폴더에서 실행한다. Docker와 JDK 21이 필요하다.
+`lockBenchmark`가 끝난 뒤에 시작한다. 저장소를 받은 폴더에서 실행한다. Docker만 있으면 되고 Java는 설치하지 않아도 된다.
 
 ```bash
 git pull
-./gradlew bootJar
+docker run --rm -u "$(id -u):$(id -g)" -e GRADLE_USER_HOME=/work/.gradle/home \
+  -v "$PWD":/work -w /work eclipse-temurin:21-jdk ./gradlew bootJar --no-daemon
+ls -l build/libs/hanchi-0.0.1-SNAPSHOT.jar   # 약 70MB 파일이어야 한다
 docker compose -f loadtest/compose.yaml up -d
 hostname -I        # 첫 번째 주소가 미니PC의 내부망 주소다
 ```
 
+- JDK 21이 설치된 장비에서는 `docker run` 대신 `./gradlew bootJar`만 실행해도 된다.
+- 권한 오류(`Permission denied`)가 나면 전에 root로 빌드한 파일이 남은 것이다. `sudo chown -R "$(id -u):$(id -g)" build .gradle`로 주인을 바꾸고 다시 만든다.
+- `bind source path does not exist` 오류가 나면 jar를 아직 만들지 않은 것이다.
+- `build/libs/hanchi-0.0.1-SNAPSHOT.jar`가 파일이 아니라 폴더라면, 예전 설정으로 jar 없이 켜서 도커가 만든 빈 폴더다. `sudo rmdir`로 지우고 다시 만든다.
 - 포트가 겹치면 앞에 `LOADTEST_PORT=28080 GRAFANA_PORT=23000`을 붙여 다시 켠다.
 - 부하 테스트용 앱은 내부망에 18080 포트로 열린다. Docker가 연 포트는 `ufw`로 막히지 않으니, 공유기에서 이 포트를 외부로 넘기지 말고 측정이 끝나면 끈다.
 
