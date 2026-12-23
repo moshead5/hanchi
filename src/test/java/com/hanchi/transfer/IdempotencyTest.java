@@ -46,6 +46,24 @@ class IdempotencyTest extends MoneyTest {
     }
 
     @Test
+    @DisplayName("수수료를 없애기 전에 저장한 응답도 같은 키로 다시 받을 수 있다")
+    void replayOldResponse() throws Exception {
+        User from = user("김한치", 100_000);
+        User to = user("홍길동", 0);
+        String key = newKey();
+        TransferRequest request = new TransferRequest(from.accountNo(), to.accountNo(), 1_000L, null);
+        postAs(from, key, "/api/v1/transfers", request).andExpect(status().isCreated());
+        jdbc.sql("""
+                update idempotency_key set response_body = json_set(response_body, '$.fee', 500)
+                where member_id = ? and idem_key = ?""").param(from.id()).param(key).update();
+
+        postAs(from, key, "/api/v1/transfers", request)
+                .andExpect(status().isCreated())
+                .andExpect(header().string(REPLAYED, "true"));
+        assertThat(balance(to)).isEqualTo(1_000);
+    }
+
+    @Test
     @DisplayName("충전도 같은 키로는 한 번만 처리한다")
     void replayCharge() throws Exception {
         User user = user("김한치", 0);
@@ -113,7 +131,7 @@ class IdempotencyTest extends MoneyTest {
     @Test
     @DisplayName("거절될 요청을 같은 키로 동시에 100번 보내도 데드락이 없고, 충전 후 같은 키로 보낼 수 있다")
     void concurrentRejection() throws Exception {
-        User from = user("김한치", 1_000);
+        User from = user("김한치", 999);
         User to = user("홍길동", 0);
         String key = newKey();
         long deadlocksBefore = deadlocks();

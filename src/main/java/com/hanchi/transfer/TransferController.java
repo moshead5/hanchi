@@ -52,7 +52,7 @@ public class TransferController {
     }
 
     @Operation(summary = "송금",
-            description = "건당 수수료 500원은 보내는 사람이 부담한다. 1일 한도에는 수수료를 뺀 송금액만 더한다. "
+            description = "수수료는 없다. 1회 200만 원, 하루에는 계좌의 1일 한도까지 보낼 수 있다. "
                     + "같은 키로 다시 요청하면 새로 처리하지 않고 "
                     + "최초 응답과 Idempotency-Replayed: true 헤더를 돌려준다.")
     @ApiErrors({ErrorCode.INVALID_REQUEST, ErrorCode.IDEMPOTENCY_KEY_REQUIRED,

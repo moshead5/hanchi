@@ -63,7 +63,6 @@ hanchi:
     # 로그인한 회원이 한도를 올릴 때 비밀번호를 연달아 틀린 횟수
     password-check: { limit: 5, window: 15m }
   policy:
-    transfer-fee: 500
     max-charge-amount: 1000000
     max-transfer-amount: 2000000
     default-daily-limit: 3000000
