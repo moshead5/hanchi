@@ -155,7 +155,7 @@ public class SettlementRunner implements DisposableBean {
                 }
                 int attempt = markRunning(date);
                 if (adminId != null) {
-                    auditRecorder.record(adminId, AuditAction.SETTLEMENT_RUN, null, null, "기준일 " + date);
+                    auditRecorder.record(adminId, AuditAction.SETTLEMENT_RUN, null, null, "정산 날짜 " + date);
                 }
                 return new Settlement(date, SettlementStatus.RUNNING, attempt);
             });

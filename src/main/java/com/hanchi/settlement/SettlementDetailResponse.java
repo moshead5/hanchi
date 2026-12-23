@@ -8,19 +8,19 @@ public record SettlementDetailResponse(
         @Schema(description = "정산 결과. 정산 목록의 항목과 같다")
         SettlementResponse settlement,
 
-        @Schema(description = "마감한 회원 계좌 수", example = "320")
+        @Schema(description = "하루 끝 잔액을 계산한 회원 계좌 수", example = "320")
         int accountCount,
 
-        @Schema(description = "V4 왼쪽: 시스템 현금 마감 잔액(원)", example = "92100000")
+        @Schema(description = "V4 왼쪽: 시스템 현금의 하루 끝 잔액(원)", example = "92100000")
         long cashBalance,
 
-        @Schema(description = "V4 오른쪽: 회원 마감 잔액 합계(원)", example = "91950000")
+        @Schema(description = "V4 오른쪽: 회원들의 하루 끝 잔액 합계(원)", example = "91950000")
         long memberBalance,
 
-        @Schema(description = "V4 오른쪽: 수수료 계좌 마감 잔액(원)", example = "150000")
+        @Schema(description = "V4 오른쪽: 수수료 계좌의 하루 끝 잔액(원)", example = "150000")
         long feeBalance,
 
-        @Schema(description = "불일치 목록. 조치한 것도 포함")
+        @Schema(description = "안 맞는 기록 목록. 처리한 것도 포함")
         List<DiffResponse> diffs) {
 
     static SettlementDetailResponse of(

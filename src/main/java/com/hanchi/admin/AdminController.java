@@ -35,7 +35,7 @@ public class AdminController {
         this.adminService = adminService;
     }
 
-    @Operation(summary = "회원 목록", description = "최근 가입한 순서로 커서 조회한다. 이름이나 이메일의 일부로 찾을 수 있다.")
+    @Operation(summary = "회원 목록", description = "최근 가입한 순서로 나눠서 조회한다. 이름이나 이메일의 일부로 찾을 수 있다.")
     @ApiErrors(ErrorCode.INVALID_REQUEST)
     @GetMapping("/members")
     public MemberListResponse members(
@@ -57,9 +57,9 @@ public class AdminController {
         return adminService.getMember(memberId);
     }
 
-    @Operation(summary = "회원 잠금·해제",
-            description = "잠그면 로그인, 충전, 송금, 계좌 개설, 한도 변경을 바로 막는다. 이미 로그인한 기기도 토큰을 다시 받지 못한다. "
-                    + "남이 보내는 돈은 받을 수 있으며, 이것까지 막으려면 계좌를 동결한다. 관리자는 잠글 수 없다.")
+    @Operation(summary = "회원 잠금·잠금 풀기",
+            description = "잠그면 로그인, 충전, 송금, 계좌 만들기, 한도 변경을 바로 막는다. 이미 로그인한 기기도 토큰을 다시 받지 못한다. "
+                    + "남이 보내는 돈은 받을 수 있으며, 이것까지 막으려면 계좌를 정지한다. 관리자는 잠글 수 없다.")
     @ApiErrors({ErrorCode.INVALID_REQUEST, ErrorCode.MEMBER_NOT_FOUND, ErrorCode.ADMIN_NOT_LOCKABLE,
             ErrorCode.TEMPORARILY_BUSY})
     @PatchMapping("/members/{memberId}/status")
@@ -69,7 +69,7 @@ public class AdminController {
         return adminService.changeMemberStatus(adminId(jwt), memberId, request);
     }
 
-    @Operation(summary = "계좌 동결·해제", description = "동결한 계좌는 충전, 송금, 입금이 모두 막힌다.")
+    @Operation(summary = "계좌 정지·정지 풀기", description = "정지한 계좌는 충전, 송금, 입금이 모두 막힌다.")
     @ApiErrors({ErrorCode.INVALID_REQUEST, ErrorCode.ACCOUNT_NOT_FOUND, ErrorCode.TEMPORARILY_BUSY})
     @PatchMapping("/accounts/{accountNo}/status")
     public AccountStatusResponse changeAccountStatus(@AuthenticationPrincipal Jwt jwt,
@@ -78,7 +78,7 @@ public class AdminController {
         return adminService.changeAccountStatus(adminId(jwt), accountNo, request);
     }
 
-    @Operation(summary = "감사 로그", description = "관리자가 회원과 계좌의 상태를 바꾸거나 정산을 실행하고 조치한 기록을 최신순으로 커서 조회한다.")
+    @Operation(summary = "관리 기록", description = "관리자가 회원과 계좌의 상태를 바꾸거나 정산을 실행하고, 안 맞는 것을 처리한 기록을 최신순으로 나눠서 조회한다.")
     @ApiErrors(ErrorCode.INVALID_REQUEST)
     @GetMapping("/audit-logs")
     public AuditLogListResponse auditLogs(

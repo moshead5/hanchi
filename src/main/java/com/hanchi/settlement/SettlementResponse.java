@@ -7,7 +7,7 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 
 public record SettlementResponse(
-        @Schema(description = "정산 기준일", example = "2027-01-09")
+        @Schema(description = "정산 날짜", example = "2027-01-09")
         LocalDate businessDate,
 
         @Schema(description = "RUNNING 진행 중, COMPLETED 완료, MISMATCH 돈이 맞지 않음, FAILED 도중에 멈춤",
@@ -29,13 +29,13 @@ public record SettlementResponse(
         @Schema(description = "수수료(원). 수수료를 없애기 전 날짜만 0보다 크다", example = "0")
         long feeAmount,
 
-        @Schema(description = "차변 합계(원)", example = "61812000")
+        @Schema(description = "보낸 쪽 합계(원). 충전은 시스템이 보낸 쪽", example = "61812000")
         long debitTotal,
 
-        @Schema(description = "대변 합계(원)", example = "61812000")
+        @Schema(description = "받은 쪽 합계(원)", example = "61812000")
         long creditTotal,
 
-        @Schema(description = "조치하지 않은 불일치 건수", example = "0")
+        @Schema(description = "아직 처리하지 않은 안 맞는 기록 수", example = "0")
         int diffCount,
 
         @Schema(description = "시작 시각", example = "2027-01-10T00:30:00+09:00")
