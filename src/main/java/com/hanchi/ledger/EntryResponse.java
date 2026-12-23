@@ -18,10 +18,10 @@ public record EntryResponse(
         @Schema(description = "DEBIT은 나간 돈, CREDIT은 들어온 돈", example = "DEBIT")
         EntrySide side,
 
-        @Schema(description = "잔액이 바뀐 금액(원). 보낸 경우 수수료 포함", example = "50500")
+        @Schema(description = "잔액이 바뀐 금액(원). 예전 송금은 수수료 포함", example = "50000")
         long amount,
 
-        @Schema(description = "이 중 내가 낸 수수료(원)", example = "500")
+        @Schema(description = "이 중 내가 낸 수수료(원). 수수료를 없애기 전의 송금만 0보다 크다", example = "0")
         long fee,
 
         @Schema(description = "거래 직후 잔액(원)", example = "150000")

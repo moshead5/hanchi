@@ -16,6 +16,14 @@ spring:
     deserialization:
       # 금액에 1.5를 보내면 1로 잘라 처리하지 않고 거절한다.
       accept-float-as-int: false
+  batch:
+    job:
+      # 앱을 켤 때 자동으로 실행하지 않는다. SettlementRunner가 정산할 날짜를 정해 실행한다.
+      enabled: false
+    jdbc:
+      # 테이블은 Flyway가 만든다.
+      initialize-schema: never
+      isolation-level-for-create: read_committed
   jpa:
     open-in-view: false
     hibernate:
@@ -53,6 +61,9 @@ hanchi:
   docs:
     # false면 /v3/api-docs는 관리자만 읽을 수 있다. 로컬 개발에서만 true로 둔다.
     public: ${API_DOCS_PUBLIC:false}
+  settlement:
+    # false면 정산을 자동으로 시작하지 않는다. 테스트에서만 끈다.
+    auto: true
   rate-limit:
     # 프록시가 접속자 IP를 넣어 주는 헤더. 예: Cloudflare는 CF-Connecting-IP. 프록시가 없으면 비워 둔다.
     client-ip-header: ${CLIENT_IP_HEADER:}
@@ -63,7 +74,6 @@ hanchi:
     # 로그인한 회원이 한도를 올릴 때 비밀번호를 연달아 틀린 횟수
     password-check: { limit: 5, window: 15m }
   policy:
-    transfer-fee: 500
     max-charge-amount: 1000000
     max-transfer-amount: 2000000
     default-daily-limit: 3000000

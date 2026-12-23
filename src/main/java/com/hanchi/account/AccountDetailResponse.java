@@ -12,7 +12,7 @@ public record AccountDetailResponse(
         @Schema(description = "1일 송금 한도(원)", example = "3000000")
         long dailyLimit,
 
-        @Schema(description = "오늘 더 보낼 수 있는 금액(원). 수수료 제외", example = "2950000")
+        @Schema(description = "오늘 더 보낼 수 있는 금액(원)", example = "2950000")
         long remainingLimit,
 
         @Schema(description = "계좌 상태", example = "ACTIVE")
