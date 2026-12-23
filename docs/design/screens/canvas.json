@@ -54,6 +54,15 @@
    "title": "5. 원장·정산 대시보드",
    "expand": "fill",
    "is_interactive": true
+  },
+  "ApiDocs.dc.html": {
+   "x": 4080,
+   "y": 0,
+   "w": 1280,
+   "h": 2020,
+   "title": "6. API 문서",
+   "expand": "fill",
+   "is_interactive": true
   }
  },
  "order": [
@@ -61,7 +70,8 @@
   "Home.dc.html",
   "Transfer.dc.html",
   "History.dc.html",
-  "Main.dc.html"
+  "Main.dc.html",
+  "ApiDocs.dc.html"
  ],
  "notes": {},
  "designSystems": []
