@@ -41,8 +41,9 @@ export default function ApiDocs() {
 
   function pick(id: string) {
     setPicked(id)
-    // 목록과 상세가 위아래로 놓이는 좁은 화면에서는 고른 API로 내려간다.
-    if (window.matchMedia('(max-width: 1023px)').matches) detail.current?.scrollIntoView({ block: 'start' })
+    // 상세가 위로 지나갔거나, 좁은 화면이라 목록 아래에 있으면 고른 API가 보이게 옮긴다.
+    const top = detail.current?.getBoundingClientRect().top ?? 0
+    if (top < 0 || window.matchMedia('(max-width: 1023px)').matches) detail.current?.scrollIntoView({ block: 'start' })
   }
 
   return (
@@ -66,34 +67,38 @@ export default function ApiDocs() {
         {!data && !error && <Loading />}
         {data && (
           // 목록은 화면 왼쪽 끝까지 바탕을 깔아, 흰 바탕인 상세·실행 영역과 나눈다.
-          <div className="relative min-w-0 bg-mist py-8 max-lg:-mx-6 max-lg:px-6 lg:row-span-2 lg:pr-6 lg:before:absolute lg:before:inset-y-0 lg:before:right-full lg:before:w-screen lg:before:bg-mist">
-            <Field id="q" type="search" label="이름이나 경로로 찾기" placeholder="예: 송금, /transfers" value={query} onChange={(e) => setQuery(e.target.value)} />
-            <p role="status" className="mt-2 mb-3.5 text-sm text-mute">
-              {found.length ? `${word ? '찾은 API' : 'API'} ${found.length}개` : '맞는 API가 없습니다. 다른 이름으로 찾아보세요.'}
-            </p>
-            <nav aria-label="API 목록" className="max-lg:max-h-80 max-lg:overflow-y-auto max-lg:border-b max-lg:border-reef">
-              {groups.map((group) => (
-                <section key={group} className="mb-5.5">
-                  <h2 className="border-t-2 border-ink pt-3 pb-2 font-semibold">{group}</h2>
-                  <ul>
-                    {found.filter((e) => e.group === group).map((e) => (
-                      <li key={e.id} className="border-t border-reef">
-                        <button
-                          type="button"
-                          aria-current={e === selected}
-                          onClick={() => pick(e.id)}
-                          className="grid min-h-13.5 w-full grid-cols-[54px_minmax(0,1fr)] items-baseline gap-x-2 px-2.5 py-1.5 text-left hover:bg-white/60 aria-[current=true]:bg-sea aria-[current=true]:text-white"
-                        >
-                          <span className={`text-[13px] font-bold ${e === selected ? '' : (METHOD_COLOR[e.method] ?? '')}`}>{e.method}</span>
-                          <span className="font-medium">{e.name}</span>
-                          <span className={`col-start-2 text-[13px] leading-snug wrap-anywhere ${e === selected ? 'text-foam' : 'text-mute'}`}>{e.path.replace('/api/v1', '')}</span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              ))}
-            </nav>
+          <div className="relative min-w-0 bg-mist max-lg:-mx-6 max-lg:px-6 lg:row-span-2 lg:pr-3 lg:before:absolute lg:before:inset-y-0 lg:before:right-full lg:before:w-screen lg:before:bg-mist">
+            <div className="flex flex-col pt-8 max-lg:pb-8 lg:sticky lg:top-0 lg:h-dvh">
+              <div className="lg:pr-3">
+                <Field id="q" type="search" label="이름이나 경로로 찾기" placeholder="예: 송금, /transfers" value={query} onChange={(e) => setQuery(e.target.value)} />
+                <p role="status" className="mt-2 mb-3.5 text-sm text-mute">
+                  {found.length ? `${word ? '찾은 API' : 'API'} ${found.length}개` : '맞는 API가 없습니다. 다른 이름으로 찾아보세요.'}
+                </p>
+              </div>
+              <nav aria-label="API 목록" className="min-h-0 overflow-y-auto lg:pr-3 lg:pb-3 lg:[scrollbar-width:thin] max-lg:max-h-80 max-lg:border-b max-lg:border-reef">
+                {groups.map((group) => (
+                  <section key={group} className="mb-5.5">
+                    <h2 className="border-t-2 border-ink pt-3 pb-2 font-semibold">{group}</h2>
+                    <ul>
+                      {found.filter((e) => e.group === group).map((e) => (
+                        <li key={e.id} className="border-t border-reef">
+                          <button
+                            type="button"
+                            aria-current={e === selected}
+                            onClick={() => pick(e.id)}
+                            className="grid min-h-13.5 w-full grid-cols-[54px_minmax(0,1fr)] items-baseline gap-x-2 px-2.5 py-1.5 text-left -outline-offset-3 hover:bg-white/60 aria-[current=true]:bg-sea aria-[current=true]:text-white"
+                          >
+                            <span className={`text-[13px] font-bold ${e === selected ? '' : (METHOD_COLOR[e.method] ?? '')}`}>{e.method}</span>
+                            <span className="font-medium">{e.name}</span>
+                            <span className={`col-start-2 text-[13px] leading-snug wrap-anywhere ${e === selected ? 'text-foam' : 'text-mute'}`}>{e.path.replace('/api/v1', '')}</span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                ))}
+              </nav>
+            </div>
           </div>
         )}
         {selected && (
