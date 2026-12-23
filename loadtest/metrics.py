@@ -36,6 +36,8 @@ METRICS = [
     ("redo 쌓인 양 MB", f"{STATUS}_redo_log_current_lsn - {STATUS}_redo_log_checkpoint_lsn", MB),
     ("행 잠금 대기/초", f"rate({STATUS}_row_lock_waits[30s])", 1),
     ("최고 온도", "max(node_hwmon_temp_celsius)", 1),
+    ("SSD 온도", "max(node_hwmon_temp_celsius * on(chip) group_left()"
+                ' node_hwmon_chip_names{chip_name="nvme"})', 1),
 ]
 
 
