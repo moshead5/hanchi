@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>거래 내역</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0;word-break:keep-all}
+a{color:#0A5A9C;text-decoration:none}a:hover{color:#063B6E}
+button,input,select{font:inherit}
+:focus-visible{outline:3px solid #5FB0DC;outline-offset:2px}
+.t{border-collapse:separate;border-spacing:0;overflow:clip}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:0}
+@keyframes rise{from{opacity:0;transform:translateY(18px)}}@keyframes grow{from{transform:scaleX(0)}}@keyframes up{from{transform:scaleY(0)}}
+@keyframes pop{0%{transform:scale(.4);opacity:0}65%{transform:scale(1.08);opacity:1}}@keyframes float{50%{transform:translateY(-12px) rotate(3deg)}}@keyframes sway{50%{transform:rotate(9deg)}}
+@keyframes swim{from{transform:translateX(104%)}to{transform:translateX(-22%)}}.swim{animation:swim 30s linear infinite}@keyframes gl{50%{opacity:.13}}.glow{animation:gl 7s ease-in-out infinite}
+@keyframes drift{to{transform:translateX(-50%)}}@keyframes bub{0%{transform:translateY(30px);opacity:0}20%{opacity:.8}100%{transform:translateY(-260px);opacity:0}}@keyframes ping{to{transform:scale(2.8);opacity:0}}@keyframes draw{from{stroke-dashoffset:60}}
+.rise{animation:rise .6s cubic-bezier(.2,.8,.3,1) backwards}.grow{transform-origin:0 50%;animation:grow 1.1s cubic-bezier(.2,.8,.2,1) backwards}.up{transform-origin:50% 100%;animation:up .8s cubic-bezier(.2,.9,.3,1.15) backwards}
+.pop{animation:pop .6s ease-out backwards}.float{animation:float 5s ease-in-out infinite}.sway{animation:sway 2.6s ease-in-out infinite}.drift{animation:drift 16s linear infinite}.bub{animation:bub 6s ease-in infinite}
+.lift{transition:transform .2s,box-shadow .2s}.lift:hover{transform:translateY(-3px);box-shadow:0 10px 24px rgba(6,50,90,.13)}.row{transition:background .15s}.row:hover{background:#EFF8FB}
+button,a{transition:transform .12s,filter .15s}button:active,a:active{transform:scale(.97)}button:hover{filter:brightness(1.06)}
+@media(max-width:560px){.hp{display:none!important}}
+@keyframes slipa{from{opacity:0;transform:translateY(-14px)}}@keyframes slipb{from{opacity:0;transform:translateY(-14px)}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div style="min-height: 900px; box-sizing: border-box; background: #FFFFFF; color: #121417; font-family: 'IBM Plex Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; font-size: 16px; line-height: 1.5; display: flex; flex-direction: column"><header style="background: #FFFFFF; border-bottom: 1px solid #D6E4EA">
+<div style="max-width: 1160px; box-sizing: border-box; margin: 0 auto; padding: 8px 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 28px">
+<a href="Home.dc.html" aria-label="한치 첫 화면" style="display: inline-flex; min-height: 44px; align-items: center"><span style="display: inline-flex; align-items: center; gap: 10px; font-size: 22px; font-weight: 700; color: #0A5A9C"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><path d="M2 4v18M24 4v18M7.5 9v8M13 6v14M18.5 9v8" fill="none" stroke="currentColor" stroke-width="2.4"></path></svg>한치</span></a>
+<nav aria-label="주 메뉴" style="display: flex; flex-wrap: wrap; flex-grow: 1"><a href="Home.dc.html" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; font-weight: 500; color: #5B616B; box-shadow: inset 0 -3px 0 transparent">홈</a><a href="Transfer.dc.html" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; font-weight: 500; color: #5B616B; box-shadow: inset 0 -3px 0 transparent">송금</a><a href="History.dc.html" aria-current="page" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; font-weight: 600; color: #121417; box-shadow: inset 0 -3px 0 #0A5A9C">거래 내역</a></nav>
+<div style="display: flex; align-items: center; gap: 18px; flex-wrap: wrap"><span style="font-size: 15px; font-weight: 500; color: #C4500C">예시 데이터</span><a href="Main.dc.html" style="display: inline-flex; align-items: center; min-height: 44px; font-size: 15px; font-weight: 500">관리자 화면</a><span style="font-size: 15px; font-weight: 600">김성원</span><a href="Login.dc.html" style="display: inline-flex; align-items: center; min-height: 44px; font-size: 15px; color: #5B616B">로그아웃</a></div>
+</div>
+</header>
+<main style="width: 100%; max-width: 1160px; box-sizing: border-box; margin: 0 auto; padding: 32px 24px 48px; display: flex; flex-direction: column; gap: 44px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px"><h1 style="margin: 0; font-size: 34px; font-weight: 700; line-height: 1.2">거래 내역</h1>
+<div style="display: flex; flex-direction: column; gap: 4px"><label for="acc" style="font-size: 14px; color: #5B616B">계좌</label><select id="acc" style="min-height: 48px; padding: 0 14px; border: 1px solid #8A909B; border-radius: 3px; background: #FFFFFF; color: #121417; font-size: 16px"><option>1000-0000-0012 (150,000원)</option><option>1000-0000-0038 (320,000원)</option></select></div></div>
+<div style="display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start">
+<section aria-label="거래 목록" style="flex: 2 1 520px; min-width: 0; box-sizing: border-box; border-top: 2px solid #121417; padding: 18px 0 0">
+<div style="overflow-x: auto"><table class="t" style="width: 100%"><thead><tr><th scope="col" style="width: 24%; padding: 11px 8px; border-bottom: 1px solid #B9BDC6; text-align: left; font-size: 14px; font-weight: 500; color: #5B616B; white-space: nowrap">일시</th><th scope="col" style="width: 38%; padding: 11px 8px; border-bottom: 1px solid #B9BDC6; text-align: left; font-size: 14px; font-weight: 500; color: #5B616B; white-space: nowrap">내용</th><th scope="col" style="width: 38%; padding: 11px 8px; border-bottom: 1px solid #B9BDC6; text-align: right; font-size: 14px; font-weight: 500; color: #5B616B; white-space: nowrap">금액, 거래 후 잔액</th></tr></thead><tbody>
+<sc-for list="{{ rows }}" as="r" hint-placeholder-count="9"><tr class="rise" style="animation-delay: {{ r.dl }}">
+<td style="padding: 0 8px; height: 60px; border-bottom: 1px solid #D6E4EA; background: {{ r.bg }}; font-size: 15px; line-height: 1.35; color: #5B616B; white-space: nowrap"><span style="display: block">{{ r.date }}</span><span style="display: block">{{ r.time }}</span></td>
+<td style="padding: 0 8px; height: 60px; border-bottom: 1px solid #D6E4EA; background: {{ r.bg }}; "><button type="button" onClick="{{ r.pick }}" aria-pressed="{{ r.on }}" style="appearance: none; border: 0; background: transparent; padding: 0; min-height: 48px; width: 100%; text-align: left; color: #121417; cursor: pointer; display: flex; align-items: center; gap: 14px"><span style="min-width: 0"><span style="display: block; font-weight: 600; line-height: 1.35">{{ r.who }}</span><span style="display: block; font-size: 14px; line-height: 1.35; color: #5B616B">{{ r.sub }}</span></span></button></td>
+<td style="padding: 0 8px; height: 60px; border-bottom: 1px solid #D6E4EA; background: {{ r.bg }}; text-align: right; line-height: 1.35; white-space: nowrap; font-variant-numeric: tabular-nums"><span style="display: block; font-weight: 600; color: {{ r.color }}">{{ r.amt }}원</span><span style="display: block; font-size: 14px; color: #5B616B">{{ r.bal }}원</span></td>
+</tr></sc-for>
+</tbody></table></div>
+<div style="padding: 16px 14px 0"><button type="button" style="width: 100%; min-height: 48px; border: 1px solid #0A5A9C; border-radius: 3px; background: #FFFFFF; color: #0A5A9C; font-weight: 600; cursor: pointer">이전 거래 더 보기</button></div>
+</section>
+<aside aria-label="거래 상세" aria-live="polite" style="flex: 1 1 320px; min-width: 0; box-sizing: border-box; background: #E0F1F7; padding: 24px clamp(14px, 2vw, 24px)"><div style="padding: 24px 24px 20px; background: #FFFFFF; animation: {{ s.anim }} .4s cubic-bezier(.2,.8,.3,1)">
+<div style="display: flex; align-items: center; gap: 14px"><div><p style="margin: 0; font-size: 15px; color: #5B616B">{{ s.type }}</p>
+<h2 style="margin: 2px 0 0; font-size: 20px; font-weight: 600">{{ s.who }}</h2></div></div>
+<p style="margin: 8px 0 18px; font-size: 38px; font-weight: 700; line-height: 1.2; letter-spacing: -0.02em; color: {{ s.color }}">{{ s.amt }}원</p>
+<dl style="margin: 0; font-size: 15px"><div style="display: flex; justify-content: space-between; gap: 16px; padding: 11px 0; border-top: 1px solid #D6E4EA"><dt style="color: #5B616B; white-space: nowrap">거래 금액</dt><dd style="margin: 0; text-align: right; font-weight: 500; overflow-wrap: anywhere">{{ s.base }}원</dd></div><div style="display: flex; justify-content: space-between; gap: 16px; padding: 11px 0; border-top: 1px solid #D6E4EA"><dt style="color: #5B616B; white-space: nowrap">수수료</dt><dd style="margin: 0; text-align: right; font-weight: 500; overflow-wrap: anywhere">{{ s.fee }}원</dd></div><div style="display: flex; justify-content: space-between; gap: 16px; padding: 11px 0; border-top: 1px solid #D6E4EA"><dt style="color: #5B616B; white-space: nowrap">거래 후 잔액</dt><dd style="margin: 0; text-align: right; font-weight: 500; overflow-wrap: anywhere">{{ s.bal }}원</dd></div><div style="display: flex; justify-content: space-between; gap: 16px; padding: 11px 0; border-top: 1px solid #D6E4EA"><dt style="color: #5B616B; white-space: nowrap">메모</dt><dd style="margin: 0; text-align: right; font-weight: 500; overflow-wrap: anywhere">{{ s.memoText }}</dd></div><div style="display: flex; justify-content: space-between; gap: 16px; padding: 11px 0; border-top: 1px solid #D6E4EA"><dt style="color: #5B616B; white-space: nowrap">일시</dt><dd style="margin: 0; text-align: right; font-weight: 500; overflow-wrap: anywhere">{{ s.date }} {{ s.time }}</dd></div><div style="display: flex; justify-content: space-between; gap: 16px; padding: 11px 0; border-top: 1px solid #D6E4EA"><dt style="color: #5B616B; white-space: nowrap">거래번호</dt><dd style="margin: 0; text-align: right; font-weight: 500; overflow-wrap: anywhere">{{ s.no }}</dd></div></dl>
+<sc-if value="{{ s.canceled }}" hint-placeholder-val="{{ false }}"><p style="margin: 14px 0 0; padding: 12px 14px; border-radius: 3px; background: #E0F1F7; font-size: 15px">취소된 송금입니다. 수수료를 포함해 20,500원을 돌려받았습니다.</p></sc-if>
+</div><div aria-hidden="true" style="height: 12px; background-image: radial-gradient(circle at 10px 13px, transparent 7px, #FFFFFF 7.5px); background-size: 20px 12px"></div>
+</aside>
+</div>
+</main>
+<footer style="margin-top: auto; border-top: 1px solid #D6E4EA"><p style="max-width: 1160px; box-sizing: border-box; margin: 0 auto; padding: 18px 24px; font-size: 14px; color: #5B616B">가상 머니를 쓰는 학습용 프로젝트입니다. 화면의 이름, 금액, 결과는 모두 예시 데이터입니다.</p></footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":990}}'>
+class Component extends DCLogic {
+  state = { sel: 0 };
+  renderVals() {
+    const tx = [{"date": "1월 10일", "time": "12:30", "type": "송금", "who": "홍*동", "memo": "점심값", "amt": "−50,500", "plus": false, "base": "50,000", "fee": "500", "bal": "150,000", "no": "01KEJ5T8Q2M4X7ZB9CDFGHJKNP"}, {"date": "1월 10일", "time": "12:00", "type": "충전", "who": "가상 머니 충전", "memo": "", "amt": "+100,000", "plus": true, "base": "100,000", "fee": "0", "bal": "200,500", "no": "01KEJ3E1A9R6WVT2QS8YHNKD4C"}, {"date": "1월 9일", "time": "18:42", "type": "입금", "who": "이*진", "memo": "영화표", "amt": "+14,000", "plus": true, "base": "14,000", "fee": "0", "bal": "100,500", "no": "01KEG9M4ZB7PXC3F5JQHT0RWAE"}, {"date": "1월 8일", "time": "09:15", "type": "송금", "who": "박*우", "memo": "스터디 회비", "amt": "−30,500", "plus": false, "base": "30,000", "fee": "500", "bal": "86,500", "no": "01KECY2V6K8NDS1M9GZTRB4XQH"}, {"date": "1월 7일", "time": "21:03", "type": "송금 취소", "who": "최*아", "memo": "", "amt": "+20,500", "plus": true, "base": "20,500", "fee": "0", "bal": "117,000", "no": "01KEBQW7F3H5AYJ0PCXK6VNTME"}, {"date": "1월 7일", "time": "20:51", "type": "송금", "who": "최*아", "memo": "택시비", "amt": "−20,500", "plus": false, "base": "20,000", "fee": "500", "bal": "96,500", "no": "01KEBQ8D1T9ZRG4WMS7EHBXJ2K"}, {"date": "1월 5일", "time": "13:20", "type": "입금", "who": "홍*동", "memo": "커피", "amt": "+4,500", "plus": true, "base": "4,500", "fee": "0", "bal": "117,000", "no": "01KE5T0N6X3VKAQ8CYFPDZ5WRM"}, {"date": "1월 4일", "time": "10:02", "type": "충전", "who": "가상 머니 충전", "memo": "", "amt": "+100,000", "plus": true, "base": "100,000", "fee": "0", "bal": "112,500", "no": "01KE2S9B4GJ7HMTE1RXVNQ6KCD"}, {"date": "1월 2일", "time": "19:30", "type": "송금", "who": "정*윤", "memo": "생일 선물", "amt": "−50,500", "plus": false, "base": "50,000", "fee": "500", "bal": "12,500", "no": "01KDZ1R5W8PQCF2TNAY9SJGH3B"}];
+    const rows = tx.map((t, i) => ({
+      ...t, on: i === this.state.sel, sub: t.memo ? `${t.type}, ${t.memo}` : t.type,
+      memoText: t.memo || '없음', color: t.plus ? '#0A5A9C' : '#121417', canceled: i === 5,
+      dl: i * 45 + 'ms', ini: t.type === '충전' ? '+' : t.who[0], anim: i % 2 ? 'slipa' : 'slipb',
+      abg: t.type === '송금' ? '#FFE3D3' : t.type === '송금 취소' ? '#E9EAED' : '#D3ECF5', afg: t.type === '송금' ? '#8A3408' : t.type === '송금 취소' ? '#3D434D' : '#0A5A9C',
+      bg: i === this.state.sel ? '#E0F1F7' : 'transparent', pick: () => this.setState({ sel: i })
+    }));
+    return { rows, s: rows[this.state.sel] };
+  }
+}
+</script>
+</body>
+</html>
