@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -22,6 +23,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -232,7 +234,81 @@ class AuthApiTest extends IntegrationTest {
                 .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
     }
 
+    @Test
+    @DisplayName("5번 틀리면 맞는 비밀번호도 막지만, 다른 곳에서 접속한 본인은 로그인할 수 있다")
+    void blockPasswordGuessing() throws Exception {
+        String email = newEmail();
+        signUp(email, PASSWORD);
+        String attacker = randomIp();
+        for (int i = 0; i < 5; i++) {
+            postJson("/api/v1/auth/login", Map.of("email", email, "password", "wrongpass1"), attacker)
+                    .andExpect(jsonPath("$.code").value("LOGIN_FAILED"));
+        }
+        // 대소문자를 바꿔도 같은 이메일로 센다.
+        postJson("/api/v1/auth/login", Map.of("email", email.toUpperCase(), "password", PASSWORD), attacker)
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().string("Retry-After", matchesPattern("[0-9]+")))
+                .andExpect(jsonPath("$.code").value("TOO_MANY_REQUESTS"))
+                .andExpect(jsonPath("$.message").value("요청이 너무 많습니다. 15분 후 다시 시도해 주세요."));
+        postJson("/api/v1/auth/login", Map.of("email", email, "password", PASSWORD), randomIp())
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("로그인에 성공하면 틀린 횟수를 처음부터 다시 센다")
+    void resetAfterSuccess() throws Exception {
+        String email = newEmail();
+        signUp(email, PASSWORD);
+        String ip = randomIp();
+        for (int round = 0; round < 2; round++) {
+            for (int i = 0; i < 4; i++) {
+                postJson("/api/v1/auth/login", Map.of("email", email, "password", "wrongpass1"), ip)
+                        .andExpect(status().isUnauthorized());
+            }
+            postJson("/api/v1/auth/login", Map.of("email", email, "password", PASSWORD), ip)
+                    .andExpect(status().isOk());
+        }
+    }
+
+    @Test
+    @DisplayName("이메일을 바꿔 가며 대입해도 한 IP에서 분당 20번까지만 받는다")
+    void limitLoginPerIp() throws Exception {
+        String ip = randomIp();
+        for (int i = 0; i < 20; i++) {
+            postJson("/api/v1/auth/login", Map.of("email", newEmail(), "password", PASSWORD), ip)
+                    .andExpect(status().isUnauthorized());
+        }
+        postJson("/api/v1/auth/login", Map.of("email", newEmail(), "password", PASSWORD), ip)
+                .andExpect(status().isTooManyRequests());
+    }
+
+    @Test
+    @DisplayName("한 IP에서 시간당 10번까지만 가입할 수 있다")
+    void limitSignUpPerIp() throws Exception {
+        String ip = randomIp();
+        for (int i = 0; i < 10; i++) {
+            postJson("/api/v1/members", Map.of("email", newEmail(), "password", PASSWORD, "name", "김한치"), ip)
+                    .andExpect(status().isCreated());
+        }
+        postJson("/api/v1/members", Map.of("email", newEmail(), "password", PASSWORD, "name", "김한치"), ip)
+                .andExpect(status().isTooManyRequests());
+    }
+
+    @Test
+    @DisplayName("비슷하게 생긴 글자로 바꾼 이메일은 다른 이메일이다")
+    void similarEmail() throws Exception {
+        String email = "a" + newEmail();
+        signUp(email, PASSWORD);
+        postJson("/api/v1/auth/login", Map.of("email", "á" + email.substring(1), "password", PASSWORD))
+                .andExpect(status().isUnauthorized());
+    }
+
     private record Tokens(String access, String refresh) {
+    }
+
+    private static String randomIp() {
+        ThreadLocalRandom random = ThreadLocalRandom.current();
+        return "10.%d.%d.%d".formatted(random.nextInt(256), random.nextInt(256), random.nextInt(256));
     }
 
     private static String newEmail() {
@@ -266,7 +342,16 @@ class AuthApiTest extends IntegrationTest {
     }
 
     private ResultActions postJson(String path, Map<String, String> body) throws Exception {
+        return postJson(path, body, randomIp());
+    }
+
+    /** 다른 테스트의 횟수 제한에 걸리지 않도록 접속자를 정해서 보낸다. */
+    private ResultActions postJson(String path, Map<String, String> body, String clientIp) throws Exception {
         return mvc.perform(post(path)
+                .with(request -> {
+                    request.setRemoteAddr(clientIp);
+                    return request;
+                })
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(jsonMapper.writeValueAsString(body)));
     }

@@ -67,7 +67,7 @@ public class AccountController {
             description = "계좌 주인이 직접 바꾼다. 지금 한도보다 올릴 때는 비밀번호를 다시 확인한다. 바로 적용되며, "
                     + "오늘 이미 보낸 금액도 새 한도에 포함한다.")
     @ApiErrors({ErrorCode.INVALID_REQUEST, ErrorCode.PASSWORD_MISMATCH, ErrorCode.ACCOUNT_NOT_FOUND,
-            ErrorCode.TEMPORARILY_BUSY})
+            ErrorCode.TOO_MANY_REQUESTS, ErrorCode.TEMPORARILY_BUSY})
     @PatchMapping("/{accountNo}/daily-limit")
     public AccountDetailResponse changeDailyLimit(@AuthenticationPrincipal Jwt jwt,
             @Parameter(description = "본인 계좌번호 12자리") @PathVariable String accountNo,

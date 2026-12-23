@@ -86,6 +86,29 @@ class AccountApiTest extends MoneyTest {
                 .andExpect(jsonPath("$.dailyLimit").value(10_000_000));
     }
 
+    @Test
+    @DisplayName("한도를 올릴 때 비밀번호를 5번 틀리면 맞는 비밀번호도 막는다")
+    void blockPasswordGuessing() throws Exception {
+        User user = user("김한치", 0);
+        for (int i = 0; i < 5; i++) {
+            changeLimit(user, user.accountNo(), "{\"dailyLimit\": 10000000, \"password\": \"wrongpass1\"}")
+                    .andExpect(status().isForbidden());
+        }
+        changeLimit(user, user.accountNo(), "{\"dailyLimit\": 10000000, \"password\": \"" + PASSWORD + "\"}")
+                .andExpect(status().isTooManyRequests());
+        assertThat(accountService.get(user.id(), user.accountNo()).dailyLimit()).isEqualTo(3_000_000);
+    }
+
+    @Test
+    @DisplayName("수취인 확인은 분당 20번까지만 된다")
+    void holderLimit() throws Exception {
+        User user = user("김한치", 0);
+        for (int i = 0; i < 20; i++) {
+            getAs(user, "/api/v1/accounts/" + user.accountNo() + "/holder").andExpect(status().isOk());
+        }
+        getAs(user, "/api/v1/accounts/" + user.accountNo() + "/holder").andExpect(status().isTooManyRequests());
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"0", "-1", "10000001", "null", "1.5"})
     @DisplayName("범위를 벗어난 한도는 비밀번호가 맞아도 거절한다")
