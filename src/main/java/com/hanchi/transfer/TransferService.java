@@ -1,0 +1,135 @@
+package com.hanchi.transfer;
+
+import com.hanchi.account.Account;
+import com.hanchi.account.AccountRepository;
+import com.hanchi.account.NameMasker;
+import com.hanchi.common.config.PolicyProperties;
+import com.hanchi.common.config.TimeConfig;
+import com.hanchi.common.db.LockRetry;
+import com.hanchi.common.error.BusinessException;
+import com.hanchi.common.error.ErrorCode;
+import com.hanchi.common.idempotency.IdempotencyService;
+import com.hanchi.common.idempotency.IdempotentRequest;
+import com.hanchi.common.idempotency.IdempotentResult;
+import com.hanchi.ledger.Ledger;
+import com.hanchi.ledger.LedgerTransaction;
+import com.hanchi.ledger.LedgerTransactionRepository;
+import com.hanchi.member.Member;
+import com.hanchi.member.MemberRepository;
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.util.Optional;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class TransferService {
+
+    private static final String OPERATION = "POST /api/v1/transfers";
+
+    private final AccountRepository accountRepository;
+    private final MemberRepository memberRepository;
+    private final LedgerTransactionRepository transactionRepository;
+    private final Ledger ledger;
+    private final IdempotencyService idempotency;
+    private final LockRetry lockRetry;
+    private final PolicyProperties policy;
+    private final Clock clock;
+
+    public TransferService(AccountRepository accountRepository, MemberRepository memberRepository,
+            LedgerTransactionRepository transactionRepository, Ledger ledger,
+            IdempotencyService idempotency, LockRetry lockRetry, PolicyProperties policy, Clock clock) {
+        this.accountRepository = accountRepository;
+        this.memberRepository = memberRepository;
+        this.transactionRepository = transactionRepository;
+        this.ledger = ledger;
+        this.idempotency = idempotency;
+        this.lockRetry = lockRetry;
+        this.policy = policy;
+        this.clock = clock;
+    }
+
+    public IdempotentResult<TransferResponse> transfer(
+            Long memberId, String idempotencyKey, TransferRequest request) {
+        IdempotentRequest idempotent = idempotency.request(memberId, idempotencyKey, OPERATION, request);
+        return idempotency.execute(idempotent, TransferResponse.class, () -> {
+            if (request.fromAccountNo().equals(request.toAccountNo())) {
+                throw new BusinessException(ErrorCode.SAME_ACCOUNT);
+            }
+            if (request.amount() > policy.maxTransferAmount()) {
+                throw new BusinessException(ErrorCode.INVALID_REQUEST,
+                        "한 번에 %,d원까지 보낼 수 있습니다.".formatted(policy.maxTransferAmount()));
+            }
+            return lockRetry.execute(() -> transferInTransaction(idempotent, request));
+        });
+    }
+
+    private IdempotentResult<TransferResponse> transferInTransaction(
+            IdempotentRequest idempotent, TransferRequest request) {
+        Long fromId = accountRepository.findOwnedId(request.fromAccountNo(), idempotent.memberId())
+                .orElseThrow(() -> new BusinessException(ErrorCode.ACCOUNT_NOT_FOUND));
+        Long toId = accountRepository.findUserAccountId(request.toAccountNo())
+                .orElseThrow(() -> new BusinessException(ErrorCode.ACCOUNT_NOT_FOUND));
+
+        // 서로 반대 방향으로 동시에 송금해도 데드락이 나지 않도록 항상 작은 ID부터 한 행씩 잠근다.
+        Account lower = lock(Math.min(fromId, toId));
+        Account higher = lock(Math.max(fromId, toId));
+        Account from = lower.getId().equals(fromId) ? lower : higher;
+        Account to = from == lower ? higher : lower;
+
+        Optional<IdempotentResult<TransferResponse>> replay =
+                idempotency.findReplay(idempotent, TransferResponse.class);
+        if (replay.isPresent()) {
+            return replay.get();
+        }
+
+        // 자정 전후로 락을 기다린 거래의 원장 순서와 기준일이 뒤바뀌지 않도록 락을 얻은 뒤 시각을 정한다.
+        LocalDateTime now = TimeConfig.now(clock);
+        from.requireActive();
+        to.requireActive();
+        long fee = policy.transferFee();
+        if (from.getBalance() < request.amount() + fee) {
+            throw new BusinessException(ErrorCode.INSUFFICIENT_BALANCE);
+        }
+        long usedToday = transactionRepository.sumTransferred(fromId, now.toLocalDate());
+        if (usedToday + request.amount() > from.getDailyLimit()) {
+            throw new BusinessException(ErrorCode.DAILY_LIMIT_EXCEEDED);
+        }
+
+        LedgerTransaction transaction = ledger.transfer(from, to, request.amount(), fee, request.memo(), now);
+        TransferResponse response = TransferResponse.of(transaction, from.getBalance());
+        idempotency.save(idempotent, transaction.getId(), response);
+        return IdempotentResult.created(response);
+    }
+
+    private Account lock(Long accountId) {
+        return accountRepository.findByIdForUpdate(accountId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.ACCOUNT_NOT_FOUND));
+    }
+
+    /** 당사자가 아니면 거래가 없을 때와 같은 응답을 준다. */
+    @Transactional(readOnly = true)
+    public TransactionResponse get(Long memberId, String txNo) {
+        LedgerTransaction transaction = transactionRepository.findByTxNo(txNo)
+                .orElseThrow(() -> new BusinessException(ErrorCode.TRANSACTION_NOT_FOUND));
+        Long fromMemberId = memberIdOf(transaction.getFromAccountId());
+        Long toMemberId = memberIdOf(transaction.getToAccountId());
+        boolean sent = memberId.equals(fromMemberId);
+        if (!sent && !memberId.equals(toMemberId)) {
+            throw new BusinessException(ErrorCode.TRANSACTION_NOT_FOUND);
+        }
+
+        Long counterpartyId = sent ? toMemberId : fromMemberId;
+        String counterpartyName = counterpartyId == null ? null
+                : memberRepository.findById(counterpartyId).map(Member::getName).map(NameMasker::mask).orElse(null);
+        return new TransactionResponse(transaction.getTxNo(), transaction.getType(), transaction.getAmount(),
+                sent ? transaction.getFee() : 0, sent ? TransferDirection.OUT : TransferDirection.IN,
+                counterpartyName, transactionRepository.existsByOriginalTxId(transaction.getId()),
+                TimeConfig.toOffset(transaction.getCreatedAt()));
+    }
+
+    /** 시스템 계좌는 null */
+    private Long memberIdOf(Long accountId) {
+        return accountRepository.findById(accountId).orElseThrow().getMemberId();
+    }
+}
