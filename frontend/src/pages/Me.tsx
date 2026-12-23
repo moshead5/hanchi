@@ -173,7 +173,8 @@ function PasswordForm({ email, onDone, onCancel }: FormProps & { email: string }
     <form onSubmit={submit} className="flex flex-col gap-4">
       {/* 비밀번호 관리자가 어느 계정의 비밀번호인지 알 수 있게 한다. */}
       <input type="email" name="email" autoComplete="username" value={email} readOnly hidden />
-      <Field label="지금 비밀번호" autoComplete="current-password" {...bind('current')} />
+      {/* 본인 확인용이라 저장된 비밀번호가 채워지면 안 된다. 크롬은 다른 칸에 new-password가 있어야 off를 따른다. */}
+      <Field label="지금 비밀번호" autoComplete="off" {...bind('current')} />
       <Field
         label="새 비밀번호"
         autoComplete="new-password"
