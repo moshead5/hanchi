@@ -10,3 +10,9 @@ frontend/dist/
 
 # 비밀 값. .env.example만 저장소에 둔다.
 .env
+
+# 부하 테스트 결과. 쓸 결과만 docs/performance로 옮긴다.
+/load-test-result.md
+/target.md
+/limit.md
+/hot.md
