@@ -21,6 +21,12 @@ public class MemberService {
         this.clock = clock;
     }
 
+    public MyInfoResponse getMyInfo(Long memberId) {
+        return memberRepository.findById(memberId)
+                .map(MyInfoResponse::from)
+                .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
+    }
+
     /** 로그인한 회원이 민감한 설정을 바꿀 때 본인인지 다시 확인한다. */
     public boolean matchesPassword(Long memberId, String rawPassword) {
         return memberRepository.findById(memberId)
