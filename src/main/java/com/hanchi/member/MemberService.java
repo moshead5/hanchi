@@ -27,6 +27,15 @@ public class MemberService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
     }
 
+    /** 잠그기 전에 발급한 Access Token은 만료될 때까지 살아 있으므로, 돈이나 설정을 바꾸기 전에 DB의 상태를 확인한다. */
+    public void requireActive(Long memberId) {
+        MemberStatus status = memberRepository.findStatus(memberId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
+        if (status == MemberStatus.LOCKED) {
+            throw new BusinessException(ErrorCode.MEMBER_LOCKED);
+        }
+    }
+
     /** 로그인한 회원이 민감한 설정을 바꿀 때 본인인지 다시 확인한다. */
     public boolean matchesPassword(Long memberId, String rawPassword) {
         return memberRepository.findById(memberId)

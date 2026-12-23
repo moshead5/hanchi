@@ -39,8 +39,8 @@ public class TransferController {
                     + "같은 키로 다시 요청하면 새로 처리하지 않고 "
                     + "최초 응답과 Idempotency-Replayed: true 헤더를 돌려준다.")
     @ApiErrors({ErrorCode.INVALID_REQUEST, ErrorCode.IDEMPOTENCY_KEY_REQUIRED,
-            ErrorCode.IDEMPOTENCY_KEY_REUSED, ErrorCode.ACCOUNT_NOT_FOUND, ErrorCode.ACCOUNT_FROZEN,
-            ErrorCode.TEMPORARILY_BUSY})
+            ErrorCode.IDEMPOTENCY_KEY_REUSED, ErrorCode.MEMBER_LOCKED, ErrorCode.ACCOUNT_NOT_FOUND,
+            ErrorCode.ACCOUNT_FROZEN, ErrorCode.TEMPORARILY_BUSY})
     @PostMapping("/charges")
     @ApiResponse(responseCode = "201", description = "Created")
     public ResponseEntity<ChargeResponse> charge(@AuthenticationPrincipal Jwt jwt,
@@ -56,9 +56,9 @@ public class TransferController {
                     + "같은 키로 다시 요청하면 새로 처리하지 않고 "
                     + "최초 응답과 Idempotency-Replayed: true 헤더를 돌려준다.")
     @ApiErrors({ErrorCode.INVALID_REQUEST, ErrorCode.IDEMPOTENCY_KEY_REQUIRED,
-            ErrorCode.IDEMPOTENCY_KEY_REUSED, ErrorCode.SAME_ACCOUNT, ErrorCode.ACCOUNT_NOT_FOUND,
-            ErrorCode.ACCOUNT_FROZEN, ErrorCode.INSUFFICIENT_BALANCE, ErrorCode.DAILY_LIMIT_EXCEEDED,
-            ErrorCode.TEMPORARILY_BUSY})
+            ErrorCode.IDEMPOTENCY_KEY_REUSED, ErrorCode.MEMBER_LOCKED, ErrorCode.SAME_ACCOUNT,
+            ErrorCode.ACCOUNT_NOT_FOUND, ErrorCode.ACCOUNT_FROZEN, ErrorCode.INSUFFICIENT_BALANCE,
+            ErrorCode.DAILY_LIMIT_EXCEEDED, ErrorCode.TEMPORARILY_BUSY})
     @PostMapping("/transfers")
     @ApiResponse(responseCode = "201", description = "Created")
     public ResponseEntity<TransferResponse> transfer(@AuthenticationPrincipal Jwt jwt,

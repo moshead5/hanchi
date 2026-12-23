@@ -26,7 +26,7 @@ public record SignUpRequest(
         String name) {
 
     /** BCrypt는 72바이트까지만 받는다. 64자가 72바이트를 넘지 않도록 ASCII 문자만 허용한다. */
-    static final String PASSWORD_PATTERN = "(?=.*[A-Za-z])(?=.*[0-9])[\\x21-\\x7E]{8,64}";
+    public static final String PASSWORD_PATTERN = "(?=.*[A-Za-z])(?=.*[0-9])[\\x21-\\x7E]{8,64}";
 
     /** 비밀번호가 로그에 남지 않게 한다. */
     @Override
