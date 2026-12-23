@@ -1,6 +1,9 @@
 # src/main의 application.yml에 덧씌우는 테스트 설정. DB 접속 정보는 Testcontainers가 채운다.
 # 개발자의 .env 값에 따라 결과가 달라지지 않도록 .env로 바뀌는 값은 여기서 고정한다.
 hanchi:
+  admin:
+    email: ""
+    password: ""
   docs:
     public: false
   jwt:

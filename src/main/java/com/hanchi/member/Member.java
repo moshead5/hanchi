@@ -45,11 +45,20 @@ public class Member {
     }
 
     public static Member signUp(String email, String passwordHash, String name, LocalDateTime now) {
+        return create(email, passwordHash, name, MemberRole.USER, now);
+    }
+
+    static Member admin(String email, String passwordHash, String name, LocalDateTime now) {
+        return create(email, passwordHash, name, MemberRole.ADMIN, now);
+    }
+
+    private static Member create(
+            String email, String passwordHash, String name, MemberRole role, LocalDateTime now) {
         Member member = new Member();
         member.email = normalizeEmail(email);
         member.passwordHash = passwordHash;
         member.name = name;
-        member.role = MemberRole.USER;
+        member.role = role;
         member.status = MemberStatus.ACTIVE;
         member.createdAt = now;
         return member;

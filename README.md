@@ -13,7 +13,7 @@ Java 21, Spring Boot 4.2, Spring Data JPA, Spring Security(JWT), Flyway, MySQL 8
 Docker와 JDK 21이 필요합니다.
 
 ```bash
-cp .env.example .env      # 비밀번호와 JWT_SECRET을 채운다
+cp .env.example .env      # 비밀번호, JWT_SECRET, 첫 관리자 계정을 채운다
 docker compose up -d --wait
 ./gradlew bootRun
 ```
