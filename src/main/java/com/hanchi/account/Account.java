@@ -82,6 +82,10 @@ public class Account {
         }
     }
 
+    public void changeStatus(AccountStatus status) {
+        this.status = status;
+    }
+
     void changeDailyLimit(long dailyLimit) {
         this.dailyLimit = dailyLimit;
     }

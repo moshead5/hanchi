@@ -12,6 +12,7 @@ import com.hanchi.common.idempotency.IdempotentRequest;
 import com.hanchi.common.idempotency.IdempotentResult;
 import com.hanchi.ledger.Ledger;
 import com.hanchi.ledger.LedgerTransaction;
+import com.hanchi.member.MemberService;
 import java.time.Clock;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
@@ -25,15 +26,18 @@ public class ChargeService {
     private final Ledger ledger;
     private final IdempotencyService idempotency;
     private final LockRetry lockRetry;
+    private final MemberService memberService;
     private final PolicyProperties policy;
     private final Clock clock;
 
     public ChargeService(AccountRepository accountRepository, Ledger ledger,
-            IdempotencyService idempotency, LockRetry lockRetry, PolicyProperties policy, Clock clock) {
+            IdempotencyService idempotency, LockRetry lockRetry, MemberService memberService, PolicyProperties policy,
+            Clock clock) {
         this.accountRepository = accountRepository;
         this.ledger = ledger;
         this.idempotency = idempotency;
         this.lockRetry = lockRetry;
+        this.memberService = memberService;
         this.policy = policy;
         this.clock = clock;
     }
@@ -60,6 +64,7 @@ public class ChargeService {
             return replay.get();
         }
 
+        memberService.requireActive(idempotent.memberId());
         account.requireActive();
         LedgerTransaction transaction = ledger.charge(account, request.amount(), TimeConfig.now(clock));
         ChargeResponse response = ChargeResponse.of(transaction, account.getBalance());
