@@ -36,8 +36,10 @@ export default function Members() {
   const members = pages?.flatMap((p) => p.members) ?? []
   const selected = Number(params.get('member')) || members[0]?.memberId
 
+  const select = (memberId: number) => setParams({ member: String(memberId) }, { replace: true })
+
   function pick(memberId: number) {
-    setParams({ member: String(memberId) }, { replace: true })
+    select(memberId)
     reveal(detail.current)
   }
 
@@ -110,7 +112,15 @@ export default function Members() {
         </ListPanel>
         <article ref={detail} aria-label="회원 상세" className={splitDetail}>
           {selected && (
-            <Detail key={selected} memberId={selected} onStatus={(next) => setChanged((old) => ({ ...old, [selected]: next }))} />
+            <Detail
+              key={selected}
+              memberId={selected}
+              onChanged={(status) => {
+                // 검색어를 지워도 방금 바꾼 회원이 그대로 보이게 한다.
+                select(selected)
+                if (status) setChanged((old) => ({ ...old, [selected]: status }))
+              }}
+            />
           )}
         </article>
       </main>
@@ -175,7 +185,7 @@ function accountChange(no: string, status: AccountStatus): Change {
       }
 }
 
-function Detail({ memberId, onStatus }: { memberId: number; onStatus: (status: MemberStatus) => void }) {
+function Detail({ memberId, onChanged }: { memberId: number; onChanged: (status?: MemberStatus) => void }) {
   const { data: member, error, reload } = useLoad(() => api<MemberDetail>(`/api/v1/admin/members/${memberId}`), [memberId])
   const [change, setChange] = useState<Change>()
   const [notice, setNotice] = useState<{ message: string; before: typeof member }>()
@@ -192,7 +202,7 @@ function Detail({ memberId, onStatus }: { memberId: number; onStatus: (status: M
     setChange(undefined)
     setNotice({ message: finished.done, before: member })
     setVersion((v) => v + 1)
-    if (finished.path.includes('/members/')) onStatus(finished.status as MemberStatus)
+    onChanged(finished.path.includes('/members/') ? (finished.status as MemberStatus) : undefined)
     reload()
   }
 
