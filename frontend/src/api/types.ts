@@ -1,3 +1,10 @@
+export interface Me {
+  memberId: number
+  email: string
+  name: string
+  role: 'USER' | 'ADMIN'
+}
+
 export type AccountStatus = 'ACTIVE' | 'FROZEN'
 
 export interface Account {

@@ -1,5 +1,7 @@
 import { NavLink, Outlet } from 'react-router-dom'
-import { logout, type Session } from '../api/client'
+import { api, logout, type Session } from '../api/client'
+import type { Me } from '../api/types'
+import { useLoad } from '../useLoad'
 
 const MENU = {
   MEMBER: [
@@ -19,6 +21,12 @@ export function Logo() {
       한치
     </span>
   )
+}
+
+/** 이름을 못 불러오면 이메일을 보여준다. 불러오는 동안에는 글자가 바뀌어 보이지 않게 비워 둔다. */
+function MyName({ email }: { email: string }) {
+  const { data, error } = useLoad(() => api<Me>('/api/v1/members/me'), [email])
+  return data?.name ?? (error ? email : null)
 }
 
 export default function Layout({ session }: { session: Session }) {
@@ -42,7 +50,7 @@ export default function Layout({ session }: { session: Session }) {
             ))}
           </nav>
           <div className="flex min-w-0 items-center gap-4 text-[15px]">
-            <span className="truncate font-semibold">{session.role === 'ADMIN' ? '관리자' : session.email}</span>
+            <span className="truncate font-semibold">{session.role === 'ADMIN' ? '관리자' : <MyName email={session.email} />}</span>
             <button type="button" onClick={() => void logout()} className="min-h-11 shrink-0 text-mute">
               로그아웃
             </button>
