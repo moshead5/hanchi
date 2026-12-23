@@ -5,6 +5,10 @@ name: hanchi-loadtest
 services:
   mysql:
     image: mysql:8.4
+    # 기본값은 MySQL 기본 설정과 같다. 바꿔서 다시 켜면 설정의 영향을 비교할 수 있다.
+    command:
+      - --innodb-buffer-pool-size=${DB_BUFFER_POOL:-128M}
+      - --innodb-redo-log-capacity=${DB_REDO_LOG:-100M}
     environment:
       TZ: Asia/Seoul
       MYSQL_DATABASE: hanchi
