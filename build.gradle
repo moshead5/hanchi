@@ -68,7 +68,7 @@ tasks.register('loadTest', Test) {
 
 tasks.register('crashTest', Test) {
     group = 'verification'
-    description = '송금과 정산 도중에 서버 프로세스를 강제 종료하고, 다시 켠 뒤 돈이 맞는지 확인한다.'
+    description = '송금과 정산 도중에 서버나 MySQL을 강제 종료하고, 다시 켠 뒤 돈이 맞는지 확인한다.'
     testClassesDirs = sourceSets.test.output.classesDirs
     classpath = sourceSets.test.runtimeClasspath
     useJUnitPlatform {
