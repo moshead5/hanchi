@@ -1,0 +1,68 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-23T11:45:00Z"
+ },
+ "title": "한치 송금·정산 화면 시안",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Login.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1280,
+   "h": 800,
+   "title": "1. 로그인",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Home.dc.html": {
+   "x": 1360,
+   "y": 0,
+   "w": 1280,
+   "h": 1240,
+   "title": "2. 계좌 홈",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Transfer.dc.html": {
+   "x": 0,
+   "y": 1450,
+   "w": 1280,
+   "h": 930,
+   "title": "3. 송금",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "History.dc.html": {
+   "x": 1360,
+   "y": 1450,
+   "w": 1280,
+   "h": 995,
+   "title": "4. 거래 내역",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Main.dc.html": {
+   "x": 2720,
+   "y": 0,
+   "w": 1280,
+   "h": 2520,
+   "title": "5. 원장·정산 대시보드",
+   "expand": "fill",
+   "is_interactive": true
+  }
+ },
+ "order": [
+  "Login.dc.html",
+  "Home.dc.html",
+  "Transfer.dc.html",
+  "History.dc.html",
+  "Main.dc.html"
+ ],
+ "notes": {},
+ "designSystems": []
+}
