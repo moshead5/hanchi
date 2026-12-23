@@ -69,7 +69,7 @@ public class TransferController {
         return transferService.transfer(memberId(jwt), idempotencyKey, request).toResponseEntity();
     }
 
-    @Operation(summary = "거래 단건 조회", description = "거래 당사자만 조회할 수 있다. 상대방의 잔액은 주지 않는다.")
+    @Operation(summary = "거래 단건 조회", description = "보낸 사람과 받은 사람만 조회할 수 있다. 상대방의 잔액은 주지 않는다.")
     @ApiErrors(ErrorCode.TRANSACTION_NOT_FOUND)
     @GetMapping("/transactions/{txNo}")
     public TransactionResponse get(@AuthenticationPrincipal Jwt jwt,
