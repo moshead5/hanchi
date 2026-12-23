@@ -8,6 +8,7 @@ import com.hanchi.account.AccountRepository;
 import com.hanchi.auth.LoginRequest;
 import com.hanchi.common.config.PolicyProperties;
 import com.hanchi.common.config.TimeConfig;
+import com.hanchi.common.db.AccountGate;
 import com.hanchi.common.db.LockRetry;
 import com.hanchi.common.idempotency.IdempotencyService;
 import com.hanchi.common.ratelimit.RateLimitProperties;
@@ -42,6 +43,9 @@ class DemoDataInitializerTest extends MoneyTest {
 
     @Autowired
     IdempotencyService idempotency;
+
+    @Autowired
+    AccountGate accountGate;
 
     @Autowired
     LockRetry lockRetry;
@@ -108,7 +112,7 @@ class DemoDataInitializerTest extends MoneyTest {
 
     private void start(String password) {
         new DemoDataInitializer(new DemoDataProperties(password), memberRepository, passwordEncoder,
-                accountRepository, transactionRepository, ledger, idempotency, lockRetry, policy, rateLimit,
+                accountRepository, transactionRepository, ledger, idempotency, accountGate, lockRetry, policy, rateLimit,
                 settlementRepository, transactionManager, clock).run(null);
     }
 }
