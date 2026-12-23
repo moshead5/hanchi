@@ -91,4 +91,4 @@ Testcontainers가 MySQL을 직접 띄우므로 Docker만 켜져 있으면 됩니
 화면은 로그인, 계좌 홈, 송금, 거래 내역, 마이페이지, 회원 관리, 정산, 관리 기록, API 문서까지 만들었고, 알림(5주차)은 해당 API와 함께 만듭니다.
 기획서에서 달라진 점은 [docs/plan-changes.md](docs/plan-changes.md)에 있습니다.
 
-개발일지는 [docs/devlog](docs/devlog)에 있습니다.
+만들면서 고친 문제는 [docs/troubleshooting.md](docs/troubleshooting.md)에, 개발일지는 [docs/devlog](docs/devlog)에 있습니다.
