@@ -1,4 +1,4 @@
-import { NavLink, Outlet } from 'react-router-dom'
+import { Link, NavLink, Outlet, useOutletContext } from 'react-router-dom'
 import { api, logout, type Session } from '../api/client'
 import type { Me } from '../api/types'
 import { useLoad } from '../useLoad'
@@ -8,6 +8,7 @@ const MENU = {
     ['/', '홈'],
     ['/transfer', '송금'],
     ['/history', '거래 내역'],
+    ['/me', '마이페이지'],
   ],
   ADMIN: [
     ['/admin/members', '회원 관리'],
@@ -28,13 +29,15 @@ export function Logo() {
   )
 }
 
-/** 이름을 못 불러오면 이메일을 보여준다. 불러오는 동안에는 글자가 바뀌어 보이지 않게 비워 둔다. */
-function MyName({ email }: { email: string }) {
-  const { data, error } = useLoad(() => api<Me>('/api/v1/members/me'), [email])
-  return data?.name ?? (error ? email : null)
-}
+const loadMe = () => api<Me>('/api/v1/members/me')
+
+/** 위쪽 이름과 마이페이지가 같은 정보를 쓴다. 이름을 바꾸고 reload하면 둘 다 바뀐다. */
+export const useMe = () => useOutletContext<ReturnType<typeof useLoad<Me>>>()
 
 export default function Layout({ session }: { session: Session }) {
+  const me = useLoad(loadMe, [session.email])
+  // 이름을 못 불러오면 이메일을 보여준다. 불러오는 동안에는 글자가 바뀌어 보이지 않게 비워 둔다.
+  const myName = me.data?.name ?? (me.error ? session.email : null)
   return (
     <div className="group flex min-h-dvh flex-col lg:has-data-split:h-dvh">
       <header className="border-b border-line">
@@ -55,14 +58,22 @@ export default function Layout({ session }: { session: Session }) {
             ))}
           </nav>
           <div className="flex min-w-0 items-center gap-4 text-[15px] max-sm:ml-auto">
-            <span className="truncate font-semibold">{session.role === 'ADMIN' ? '관리자' : <MyName email={session.email} />}</span>
+            {session.role === 'ADMIN' ? (
+              <span className="truncate font-semibold">관리자</span>
+            ) : (
+              myName && (
+                <Link to="/me" title="마이페이지" className="truncate py-2.5 font-semibold">
+                  {myName}
+                </Link>
+              )
+            )}
             <button type="button" onClick={() => void logout()} className="min-h-11 shrink-0 text-mute">
               로그아웃
             </button>
           </div>
         </div>
       </header>
-      <Outlet />
+      <Outlet context={me} />
       <footer className="mt-auto border-t border-line lg:group-has-data-split:hidden">
         <p className="mx-auto max-w-290 px-6 py-4.5 text-sm text-mute">
           가상 머니를 쓰는 학습용 프로젝트입니다. 실제 돈은 오가지 않습니다.

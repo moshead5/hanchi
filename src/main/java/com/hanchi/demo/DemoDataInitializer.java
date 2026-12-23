@@ -80,9 +80,9 @@ class DemoDataInitializer implements ApplicationRunner {
         this.properties = properties;
         this.memberRepository = memberRepository;
         this.settlementRepository = settlementRepository;
-        this.memberService = new MemberService(memberRepository, passwordEncoder, demoClock);
+        this.memberService = new MemberService(memberRepository, passwordEncoder, lockRetry, rateLimit, demoClock);
         this.accountService = new AccountService(accountRepository, memberRepository, memberService,
-                transactionRepository, lockRetry, policy, rateLimit, demoClock);
+                transactionRepository, lockRetry, policy, demoClock);
         this.chargeService = new ChargeService(
                 accountRepository, ledger, idempotency, lockRetry, memberService, policy, demoClock);
         this.transferService = new TransferService(accountRepository, memberRepository, transactionRepository,
