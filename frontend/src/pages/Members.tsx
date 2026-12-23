@@ -45,7 +45,7 @@ export default function Members() {
 
   return (
     <>
-      <AdminTitle title="회원 관리" about="회원과 계좌를 확인하고, 문제가 있으면 잠그거나 동결합니다. 바꾼 내용은 감사 로그에 남습니다." />
+      <AdminTitle title="회원 관리" about="회원과 계좌를 확인하고, 문제가 있으면 잠그거나 정지합니다. 바꾼 내용은 관리 기록에 남습니다." />
       <Split
         listLabel="회원 목록"
         detailLabel="회원 상세"
@@ -155,7 +155,7 @@ function memberChange({ memberId, name, status }: MemberDetail): Change {
       }
     : {
         title: `${name} 회원 잠금 풀기`,
-        effect: '다시 로그인하고 송금할 수 있습니다. 동결된 계좌는 따로 풀어야 합니다.',
+        effect: '다시 로그인하고 송금할 수 있습니다. 정지된 계좌는 따로 풀어야 합니다.',
         submit: '잠금 풀기',
         done: '회원 잠금을 풀었습니다',
         blocking: false,
@@ -168,19 +168,19 @@ function accountChange(no: string, status: AccountStatus): Change {
   const path = `/api/v1/admin/accounts/${no}/status`
   return status === 'ACTIVE'
     ? {
-        title: `계좌 ${accountNo(no)} 동결하기`,
+        title: `계좌 ${accountNo(no)} 정지하기`,
         effect: '이 계좌는 송금, 충전, 입금을 모두 할 수 없습니다. 잔액은 그대로 남습니다.',
-        submit: '동결하기',
-        done: '계좌를 동결했습니다',
+        submit: '정지하기',
+        done: '계좌를 정지했습니다',
         blocking: true,
         path,
         status: 'FROZEN',
       }
     : {
-        title: `계좌 ${accountNo(no)} 동결 풀기`,
+        title: `계좌 ${accountNo(no)} 정지 풀기`,
         effect: '이 계좌로 다시 송금, 충전, 입금을 할 수 있습니다.',
-        submit: '동결 풀기',
-        done: '계좌 동결을 풀었습니다',
+        submit: '정지 풀기',
+        done: '계좌 정지를 풀었습니다',
         blocking: false,
         path,
         status: 'ACTIVE',
@@ -251,7 +251,7 @@ function Detail({ memberId, onChanged }: { memberId: number; onChanged: (status?
               <div>
                 <p className="font-medium tabular-nums">
                   {accountNo(a.accountNo)}
-                  {a.status === 'FROZEN' && <strong className="ml-2.5 text-[15px] text-coral">동결</strong>}
+                  {a.status === 'FROZEN' && <strong className="ml-2.5 text-[15px] text-coral">정지</strong>}
                 </p>
                 <p className="text-sm text-mute">1일 송금 한도 {won(a.dailyLimit)}</p>
               </div>
@@ -260,11 +260,11 @@ function Detail({ memberId, onChanged }: { memberId: number; onChanged: (status?
                 <button
                   type="button"
                   aria-haspopup="dialog"
-                  aria-label={`계좌 ${accountNo(a.accountNo)} ${a.status === 'FROZEN' ? '동결 풀기' : '동결하기'}`}
+                  aria-label={`계좌 ${accountNo(a.accountNo)} ${a.status === 'FROZEN' ? '정지 풀기' : '정지하기'}`}
                   onClick={() => ask(accountChange(a.accountNo, a.status))}
                   className={`${chip} min-w-24`}
                 >
-                  {a.status === 'FROZEN' ? '동결 풀기' : '동결하기'}
+                  {a.status === 'FROZEN' ? '정지 풀기' : '정지하기'}
                 </button>
               </div>
             </li>
@@ -273,7 +273,7 @@ function Detail({ memberId, onChanged }: { memberId: number; onChanged: (status?
       </section>
 
       <section>
-        <h3 className="mb-1.5 text-[17px] font-semibold">이 회원의 감사 로그</h3>
+        <h3 className="mb-1.5 text-[17px] font-semibold">이 회원의 관리 기록</h3>
         <AuditList key={version} memberId={memberId} />
       </section>
 
@@ -304,7 +304,7 @@ function ReasonForm({ change, onDone, onCancel }: { change: Change; onDone: () =
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
       <p>{change.effect}</p>
-      <Field id="reason" label="사유" maxLength={200} autoComplete="off" required hint="감사 로그에 남습니다. 200자까지 쓸 수 있습니다." value={reason} onChange={(e) => setReason(e.target.value)} />
+      <Field id="reason" label="이유" maxLength={200} autoComplete="off" required hint="관리 기록에 남습니다. 200자까지 쓸 수 있습니다." value={reason} onChange={(e) => setReason(e.target.value)} />
       {state.error && <Alert>{state.error}</Alert>}
       <div className="flex flex-wrap gap-2.5">
         <button type="submit" disabled={state.busy || !reason.trim()} className={`${primary} ${change.blocking ? '!bg-coral' : ''}`}>
