@@ -24,6 +24,9 @@ docker compose up -d --wait
   (`API_DOCS_PUBLIC=true`일 때만 열린다. 기본은 관리자만 `/v3/api-docs`를 읽을 수 있다)
 - 상태 확인: http://localhost:8080/actuator/health
 
+프록시나 터널 뒤에서 공개할 때는 `.env`의 `CLIENT_IP_HEADER`에 접속자 IP가 담긴 헤더 이름을 넣습니다. Cloudflare는 `CF-Connecting-IP`입니다.
+비워 두면 모든 접속자를 한 명으로 세어 로그인 횟수 제한에 함께 걸립니다.
+
 ## 화면
 
 Node.js 22가 필요합니다. 백엔드를 먼저 켠 뒤 실행합니다.

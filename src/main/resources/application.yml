@@ -50,6 +50,15 @@ hanchi:
   docs:
     # false면 /v3/api-docs는 관리자만 읽을 수 있다. 로컬 개발에서만 true로 둔다.
     public: ${API_DOCS_PUBLIC:false}
+  rate-limit:
+    # 프록시가 접속자 IP를 넣어 주는 헤더. 예: Cloudflare는 CF-Connecting-IP. 프록시가 없으면 비워 둔다.
+    client-ip-header: ${CLIENT_IP_HEADER:}
+    login-per-ip: { limit: 20, window: 1m }
+    # 같은 접속자가 같은 이메일로 연달아 틀린 횟수. 성공하면 초기화한다.
+    login-failure: { limit: 5, window: 15m }
+    sign-up-per-ip: { limit: 10, window: 1h }
+    # 로그인한 회원이 한도를 올릴 때 비밀번호를 연달아 틀린 횟수
+    password-check: { limit: 5, window: 15m }
   policy:
     transfer-fee: 500
     max-charge-amount: 1000000

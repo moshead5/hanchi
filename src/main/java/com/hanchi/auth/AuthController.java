@@ -4,9 +4,11 @@ import com.hanchi.common.config.OpenApiConfig;
 import com.hanchi.common.docs.ApiErrors;
 import com.hanchi.common.docs.ApiTags;
 import com.hanchi.common.error.ErrorCode;
+import com.hanchi.common.ratelimit.ClientIpResolver;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -23,16 +25,26 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthController {
 
     private final AuthService authService;
+    private final LoginRateLimit loginRateLimit;
+    private final ClientIpResolver clientIpResolver;
 
-    public AuthController(AuthService authService) {
+    AuthController(AuthService authService, LoginRateLimit loginRateLimit, ClientIpResolver clientIpResolver) {
         this.authService = authService;
+        this.loginRateLimit = loginRateLimit;
+        this.clientIpResolver = clientIpResolver;
     }
 
-    @Operation(summary = "로그인", description = "Access Token은 15분, Refresh Token은 14일 동안 유효하다.")
-    @ApiErrors({ErrorCode.INVALID_REQUEST, ErrorCode.LOGIN_FAILED, ErrorCode.MEMBER_LOCKED})
+    @Operation(summary = "로그인", description = "Access Token은 15분, Refresh Token은 14일 동안 유효하다. "
+                    + "연달아 5번 틀리면 15분 동안 막고, 한 IP에서 분당 20번까지 받는다.")
+    @ApiErrors({ErrorCode.INVALID_REQUEST, ErrorCode.LOGIN_FAILED, ErrorCode.MEMBER_LOCKED,
+            ErrorCode.TOO_MANY_REQUESTS})
     @PostMapping("/login")
-    public TokenResponse login(@Valid @RequestBody LoginRequest request) {
-        return authService.login(request);
+    public TokenResponse login(@Valid @RequestBody LoginRequest request, HttpServletRequest httpRequest) {
+        String clientIp = clientIpResolver.resolve(httpRequest);
+        loginRateLimit.acquire(clientIp, request.email());
+        TokenResponse response = authService.login(request);
+        loginRateLimit.succeeded(clientIp, request.email());
+        return response;
     }
 
     @Operation(summary = "토큰 재발급",

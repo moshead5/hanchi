@@ -5,11 +5,14 @@ import com.hanchi.common.config.TimeConfig;
 import com.hanchi.common.db.LockRetry;
 import com.hanchi.common.error.BusinessException;
 import com.hanchi.common.error.ErrorCode;
+import com.hanchi.common.ratelimit.RateLimitProperties;
+import com.hanchi.common.ratelimit.RateLimiter;
 import com.hanchi.ledger.LedgerTransactionRepository;
 import com.hanchi.member.MemberRepository;
 import com.hanchi.member.MemberService;
 import java.security.SecureRandom;
 import java.time.Clock;
+import java.time.Duration;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,7 +26,8 @@ public class AccountService {
     private final MemberRepository memberRepository;
     private final MemberService memberService;
     private final LedgerTransactionRepository transactionRepository;
-    private final HolderLookupLimiter holderLookupLimiter;
+    private final RateLimiter holderLookupLimiter;
+    private final RateLimiter passwordCheckLimiter;
     private final LockRetry lockRetry;
     private final PolicyProperties policy;
     private final Clock clock;
@@ -31,12 +35,16 @@ public class AccountService {
 
     public AccountService(AccountRepository accountRepository, MemberRepository memberRepository,
             MemberService memberService, LedgerTransactionRepository transactionRepository,
-            HolderLookupLimiter holderLookupLimiter, LockRetry lockRetry, PolicyProperties policy, Clock clock) {
+            LockRetry lockRetry, PolicyProperties policy, RateLimitProperties rateLimit, Clock clock) {
         this.accountRepository = accountRepository;
         this.memberRepository = memberRepository;
         this.memberService = memberService;
         this.transactionRepository = transactionRepository;
-        this.holderLookupLimiter = holderLookupLimiter;
+        // 계좌번호를 차례로 넣어 회원을 찾아내지 못하게 한다.
+        this.holderLookupLimiter =
+                new RateLimiter(policy.holderLookupsPerMinute(), Duration.ofMinutes(1), clock);
+        this.passwordCheckLimiter =
+                new RateLimiter(rateLimit.passwordCheck().limit(), rateLimit.passwordCheck().window(), clock);
         this.lockRetry = lockRetry;
         this.policy = policy;
         this.clock = clock;
@@ -100,9 +108,11 @@ public class AccountService {
         if (password == null || password.isBlank()) {
             throw passwordRequired();
         }
+        passwordCheckLimiter.acquire(memberId);
         if (!memberService.matchesPassword(memberId, password)) {
             throw new BusinessException(ErrorCode.PASSWORD_MISMATCH);
         }
+        passwordCheckLimiter.reset(memberId);
         return true;
     }
 
@@ -111,7 +121,7 @@ public class AccountService {
     }
 
     public HolderResponse findHolder(Long memberId, String accountNo) {
-        holderLookupLimiter.check(memberId);
+        holderLookupLimiter.acquire(memberId);
         String name = accountRepository.findHolderName(accountNo)
                 .orElseThrow(() -> new BusinessException(ErrorCode.ACCOUNT_NOT_FOUND));
         return new HolderResponse(accountNo, NameMasker.mask(name));

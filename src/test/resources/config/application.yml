@@ -6,5 +6,7 @@ hanchi:
     password: ""
   docs:
     public: false
+  rate-limit:
+    client-ip-header: ""
   jwt:
     secret: test-only-secret-test-only-secret-test-only
