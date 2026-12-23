@@ -13,7 +13,8 @@ class SchemaTest extends IntegrationTest {
     void tables() {
         assertThat(jdbc.sql("""
                 select table_name from information_schema.tables
-                where table_schema = database() and table_name <> 'flyway_schema_history'""")
+                where table_schema = database() and table_name <> 'flyway_schema_history'
+                  and table_name not like 'BATCH%'""")
                 .query(String.class).list())
                 .containsExactlyInAnyOrder("member", "refresh_token", "account", "ledger_transaction",
                         "ledger_entry", "idempotency_key", "outbox_event", "notification", "daily_settlement",

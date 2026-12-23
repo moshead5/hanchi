@@ -6,7 +6,7 @@
 
 ## 기술
 
-Java 21, Spring Boot 4.2, Spring Data JPA, Spring Security(JWT), Flyway, MySQL 8.4, Testcontainers
+Java 21, Spring Boot 4.2, Spring Data JPA, Spring Batch, Spring Security(JWT), Flyway, MySQL 8.4, Testcontainers
 
 화면: React 19, TypeScript, Vite, Tailwind CSS
 
@@ -32,6 +32,12 @@ docker compose up -d --wait
 `.env`의 `DEMO_PASSWORD`를 채우고 켜면 테스트 회원 12명(`demo01@example.com`~`demo12@example.com`)과 지난 60일의 충전·송금 약 330건을 한 번만 만듭니다.
 비밀번호는 모두 `DEMO_PASSWORD`이고, 거래는 `demo01`이 가장 많습니다. 실제 서비스 코드로 만들어 원장과 잔액이 맞습니다.
 원장은 지울 수 없으므로 되돌리려면 DB를 백업에서 복구해야 합니다.
+
+## 일 마감 정산
+
+매일 00:30에 전날을 정산합니다. 밀린 날이 있으면 오래된 날부터 차례로 하고, 실패하거나 서버가 죽으면 멈춘 곳부터 이어서 합니다.
+돈이 맞지 않으면 `MISMATCH`로 멈추고, 관리자가 원인을 확인해 다시 실행할 때까지 다음 날로 넘어가지 않습니다.
+서버 한 대에서만 켜는 것을 전제로 합니다.
 
 ## 화면
 
@@ -59,6 +65,7 @@ Testcontainers가 MySQL을 직접 띄우므로 Docker만 켜져 있으면 됩니
 
 ```bash
 ./gradlew loadTest        # 송금 10,000건 동시 실행
+./gradlew crashTest       # 송금과 정산 도중에 서버를 강제 종료하고 돈이 맞는지 확인
 ./gradlew lockBenchmark   # 락 전략 3가지 비교
 ```
 
@@ -75,7 +82,7 @@ Testcontainers가 MySQL을 직접 띄우므로 Docker만 켜져 있으면 됩니
 | 3 | 락 전략 비교, 멱등성, 동시성 테스트 | 락 전략 측정 남음 |
 | 4 | 배포, HTTPS, 모니터링, 1차 부하 측정 | 예정 |
 | 5 | Outbox, Kafka, 알림, 송금 취소 | 예정 |
-| 6 | 정산 배치, 대사, 재시작 | 예정 |
+| 6 | 정산 배치, 대사, 재시작 | 구현 |
 | 7 | 병목 개선, 2차 부하 측정 | 예정 |
 
 화면은 로그인, 계좌 홈, 송금, 거래 내역, 회원 관리, 감사 로그, API 문서까지 만들었고, 알림(5주차)과 정산 대시보드(6주차)는 해당 API와 함께 만듭니다.

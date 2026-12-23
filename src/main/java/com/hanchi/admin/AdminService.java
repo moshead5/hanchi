@@ -4,7 +4,6 @@ import com.hanchi.account.Account;
 import com.hanchi.account.AccountRepository;
 import com.hanchi.account.AccountStatus;
 import com.hanchi.auth.AuthService;
-import com.hanchi.common.config.TimeConfig;
 import com.hanchi.common.db.LockRetry;
 import com.hanchi.common.error.BusinessException;
 import com.hanchi.common.error.ErrorCode;
@@ -12,7 +11,6 @@ import com.hanchi.member.Member;
 import com.hanchi.member.MemberRepository;
 import com.hanchi.member.MemberRole;
 import com.hanchi.member.MemberStatus;
-import java.time.Clock;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
@@ -29,19 +27,19 @@ public class AdminService {
     private final AccountRepository accountRepository;
     private final AuditLogRepository auditLogRepository;
     private final AuthService authService;
+    private final AuditRecorder auditRecorder;
     private final LockRetry lockRetry;
-    private final Clock clock;
 
     AdminService(MemberRepository memberRepository, MemberQueryRepository memberQueryRepository,
             AccountRepository accountRepository, AuditLogRepository auditLogRepository, AuthService authService,
-            LockRetry lockRetry, Clock clock) {
+            AuditRecorder auditRecorder, LockRetry lockRetry) {
         this.memberRepository = memberRepository;
         this.memberQueryRepository = memberQueryRepository;
         this.accountRepository = accountRepository;
         this.auditLogRepository = auditLogRepository;
         this.authService = authService;
+        this.auditRecorder = auditRecorder;
         this.lockRetry = lockRetry;
-        this.clock = clock;
     }
 
     /** 다음 페이지가 있는지 알기 위해 한 건 더 읽는다. */
@@ -76,7 +74,7 @@ public class AdminService {
             }
             member.changeStatus(request.status());
             boolean lock = request.status() == MemberStatus.LOCKED;
-            audit(adminId, lock ? AuditAction.MEMBER_LOCK : AuditAction.MEMBER_UNLOCK, memberId, null,
+            auditRecorder.record(adminId, lock ? AuditAction.MEMBER_LOCK : AuditAction.MEMBER_UNLOCK, memberId, null,
                     request.reason());
             MemberDetailResponse response = detail(member);
             if (lock) {
@@ -97,7 +95,7 @@ public class AdminService {
             if (account.getStatus() != request.status()) {
                 account.changeStatus(request.status());
                 boolean freeze = request.status() == AccountStatus.FROZEN;
-                audit(adminId, freeze ? AuditAction.ACCOUNT_FREEZE : AuditAction.ACCOUNT_UNFREEZE,
+                auditRecorder.record(adminId, freeze ? AuditAction.ACCOUNT_FREEZE : AuditAction.ACCOUNT_UNFREEZE,
                         account.getMemberId(), account.getId(), request.reason());
             }
             return new AccountStatusResponse(account.getAccountNo(), account.getStatus());
@@ -111,11 +109,6 @@ public class AdminService {
         boolean hasNext = rows.size() > size;
         List<AuditLogResponse> logs = rows.stream().limit(size).map(AuditLogResponse::from).toList();
         return new AuditLogListResponse(logs, hasNext ? logs.getLast().logId() : null, hasNext);
-    }
-
-    private void audit(Long adminId, AuditAction action, Long memberId, Long accountId, String reason) {
-        auditLogRepository.save(
-                new AuditLog(adminId, action, memberId, accountId, reason.strip(), TimeConfig.now(clock)));
     }
 
     private MemberDetailResponse detail(Member member) {

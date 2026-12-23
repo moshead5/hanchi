@@ -1,0 +1,31 @@
+package com.hanchi.settlement;
+
+import com.hanchi.settlement.SettlementRepository.ClosingTotals;
+import io.swagger.v3.oas.annotations.media.Schema;
+import java.util.List;
+
+public record SettlementDetailResponse(
+        @Schema(description = "정산 결과. 정산 목록의 항목과 같다")
+        SettlementResponse settlement,
+
+        @Schema(description = "마감한 회원 계좌 수", example = "320")
+        int accountCount,
+
+        @Schema(description = "V4 왼쪽: 시스템 현금 마감 잔액(원)", example = "92100000")
+        long cashBalance,
+
+        @Schema(description = "V4 오른쪽: 회원 마감 잔액 합계(원)", example = "91950000")
+        long memberBalance,
+
+        @Schema(description = "V4 오른쪽: 수수료 계좌 마감 잔액(원)", example = "150000")
+        long feeBalance,
+
+        @Schema(description = "불일치 목록. 조치한 것도 포함")
+        List<DiffResponse> diffs) {
+
+    static SettlementDetailResponse of(
+            SettlementResponse settlement, ClosingTotals totals, List<DiffResponse> diffs) {
+        return new SettlementDetailResponse(settlement, totals.accountCount(), totals.cashBalance(),
+                totals.memberBalance(), totals.feeBalance(), diffs);
+    }
+}

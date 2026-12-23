@@ -31,8 +31,7 @@ class AuditLog {
     @Column(nullable = false)
     private AuditAction action;
 
-    /** 계좌를 바꿨으면 계좌 주인 */
-    @Column(nullable = false)
+    /** 계좌를 바꿨으면 계좌 주인, 정산처럼 대상 회원이 없으면 null */
     private Long memberId;
 
     /** 회원을 바꿨으면 null */

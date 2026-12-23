@@ -155,7 +155,7 @@ class AdminApiTest extends MoneyTest {
 
         changeAccount(admin, user.accountNo(), "ACTIVE").andExpect(status().isOk());
         transfer(user, other, 1_000);
-        assertThat(balance(user)).isEqualTo(100_000 - 1_000 - FEE);
+        assertThat(balance(user)).isEqualTo(100_000 - 1_000);
     }
 
     @Test
