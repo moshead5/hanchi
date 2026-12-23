@@ -47,13 +47,16 @@ public class ChargeService {
 
     public IdempotentResult<ChargeResponse> charge(Long memberId, String idempotencyKey, ChargeRequest request) {
         IdempotentRequest idempotent = idempotency.request(memberId, idempotencyKey, OPERATION, request);
-        return accountGate.execute(request.accountNo(), () -> idempotency.execute(idempotent, ChargeResponse.class, () -> {
-            if (request.amount() > policy.maxChargeAmount()) {
-                throw new BusinessException(ErrorCode.INVALID_REQUEST,
-                        "한 번에 %,d원까지 충전할 수 있습니다.".formatted(policy.maxChargeAmount()));
-            }
-            return lockRetry.execute(() -> chargeInTransaction(idempotent, request));
-        }));
+        return accountGate.execute(request.accountNo(),
+                () -> idempotency.execute(idempotent, ChargeResponse.class, () -> process(idempotent, request)));
+    }
+
+    private IdempotentResult<ChargeResponse> process(IdempotentRequest idempotent, ChargeRequest request) {
+        if (request.amount() > policy.maxChargeAmount()) {
+            throw new BusinessException(ErrorCode.INVALID_REQUEST,
+                    "한 번에 %,d원까지 충전할 수 있습니다.".formatted(policy.maxChargeAmount()));
+        }
+        return lockRetry.execute(() -> chargeInTransaction(idempotent, request));
     }
 
     private IdempotentResult<ChargeResponse> chargeInTransaction(
