@@ -6,11 +6,11 @@ import { Alert, Loading, secondary } from './ui'
 
 const ACTION: Record<AuditLog['action'], string> = {
   MEMBER_LOCK: '회원 잠금',
-  MEMBER_UNLOCK: '회원 잠금 해제',
-  ACCOUNT_FREEZE: '계좌 동결',
-  ACCOUNT_UNFREEZE: '계좌 동결 해제',
+  MEMBER_UNLOCK: '회원 잠금 풀기',
+  ACCOUNT_FREEZE: '계좌 정지',
+  ACCOUNT_UNFREEZE: '계좌 정지 풀기',
   SETTLEMENT_RUN: '정산 실행',
-  DIFF_RESOLVE: '불일치 조치',
+  DIFF_RESOLVE: '안 맞는 것 처리',
 }
 const blocking = (action: AuditLog['action']) => action === 'MEMBER_LOCK' || action === 'ACCOUNT_FREEZE'
 
@@ -40,7 +40,7 @@ export default function AuditList({ memberId }: { memberId?: number }) {
                   </Link>
                 )}
                 {log.accountNo && <span>계좌 {accountNo(log.accountNo)}</span>}
-                <span>처리: {log.adminName}</span>
+                <span>담당: {log.adminName}</span>
               </p>
             </div>
           </li>
