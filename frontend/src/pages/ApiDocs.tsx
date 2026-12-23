@@ -1,5 +1,5 @@
 import { type FormEvent, useRef, useState } from 'react'
-import { api, authorized, publicApi, rawRequest } from '../api/client'
+import { api, authorized, getSession, publicApi, rawRequest, roleOf } from '../api/client'
 import { buildRequest, type Endpoint, type OpenApi, parse, type Permission } from '../api/openapi'
 import type { Account, Tokens } from '../api/types'
 import AdminTitle from '../components/AdminTitle'
@@ -245,7 +245,7 @@ function Runner({ endpoint, member, setMember }: RunnerProps) {
             <div className="flex min-w-0 flex-col gap-3">
               <select id="caller" value={caller} onChange={(e) => setCaller(e.target.value as Caller)} className={`${input} !h-11.5 !text-base`}>
                 <option value="member">테스트 회원{member ? ` (${member.email})` : ''}</option>
-                <option value="admin">관리자 (지금 로그인한 계정)</option>
+                <option value="admin">관리자 ({getSession()?.email})</option>
                 <option value="none">로그인 안 함</option>
               </select>
               {caller === 'member' &&
@@ -312,7 +312,16 @@ function MemberLogin({ onLogin }: { onLogin: (member: TestMember) => void }) {
     event.preventDefault()
     setState({ busy: true, error: '' })
     try {
-      const { accessToken } = await publicApi<Tokens>('/api/v1/auth/login', { method: 'POST', body: form })
+      const { accessToken, refreshToken } = await publicApi<Tokens>('/api/v1/auth/login', { method: 'POST', body: form })
+      if (roleOf(accessToken) === 'ADMIN') {
+        await publicApi('/api/v1/auth/logout', { method: 'POST', body: { refreshToken } }, accessToken).catch(() => {})
+        setForm({ email: '', password: '' })
+        setState({
+          busy: false,
+          error: '관리자 계정입니다. 여기에는 일반 회원으로 로그인하세요. 관리자로 실행하려면 위의 "실행할 계정"에서 관리자를 고르세요.',
+        })
+        return
+      }
       const { accounts } = await publicApi<{ accounts: Account[] }>('/api/v1/accounts', {}, accessToken)
       onLogin({ email: form.email, token: accessToken, accounts: accounts.map((a) => a.accountNo) })
     } catch (e) {
@@ -323,7 +332,7 @@ function MemberLogin({ onLogin }: { onLogin: (member: TestMember) => void }) {
   return (
     <form onSubmit={submit} className="flex flex-col gap-3 bg-mist p-4">
       <Field id="test-email" label="테스트 회원 이메일" type="email" autoComplete="off" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
-      <Field id="test-password" label="비밀번호" type="password" autoComplete="off" required value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
+      <Field id="test-password" label="비밀번호" type="password" autoComplete="new-password" required value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
       {state.error && <Alert>{state.error}</Alert>}
       <button type="submit" disabled={state.busy} className={`${secondary} self-start`}>
         {state.busy ? '로그인하는 중' : '테스트 회원 로그인'}
