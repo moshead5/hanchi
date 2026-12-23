@@ -17,6 +17,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -48,10 +49,19 @@ public class MemberController {
         return memberService.signUp(request);
     }
 
-    @Operation(summary = "내 정보", description = "로그인한 회원의 이름, 이메일, 권한을 조회한다.")
+    @Operation(summary = "내 정보", description = "로그인한 회원의 이름, 이메일, 권한, 가입 시각을 조회한다.")
     @SecurityRequirement(name = OpenApiConfig.BEARER)
     @GetMapping("/me")
     public MyInfoResponse me(@AuthenticationPrincipal Jwt jwt) {
         return memberService.getMyInfo(Long.valueOf(jwt.getSubject()));
+    }
+
+    @Operation(summary = "내 정보 수정",
+            description = "이름을 바꾼다. 이메일은 로그인 아이디라 바꿀 수 없다. 상대방의 거래 내역에도 새 이름이 나온다.")
+    @ApiErrors({ErrorCode.INVALID_REQUEST, ErrorCode.MEMBER_LOCKED, ErrorCode.TEMPORARILY_BUSY})
+    @SecurityRequirement(name = OpenApiConfig.BEARER)
+    @PatchMapping("/me")
+    public MyInfoResponse changeMe(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody ChangeMyInfoRequest request) {
+        return memberService.changeMyInfo(Long.valueOf(jwt.getSubject()), request);
     }
 }

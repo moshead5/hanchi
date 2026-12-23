@@ -6,6 +6,7 @@ import AuditLogs from './pages/AuditLogs'
 import History from './pages/History'
 import Home from './pages/Home'
 import Login from './pages/Login'
+import Me from './pages/Me'
 import Members from './pages/Members'
 import Transfer from './pages/Transfer'
 import { useSession } from './session'
@@ -28,6 +29,7 @@ export default function App() {
         <Route path="/" element={<Home />} />
         <Route path="/transfer" element={<Transfer />} />
         <Route path="/history" element={<History />} />
+        <Route path="/me" element={<Me />} />
       </Route>
       <Route element={<Only role="ADMIN" />}>
         <Route path="/admin/members" element={<Members />} />
