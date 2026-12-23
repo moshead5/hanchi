@@ -160,7 +160,7 @@ class DemoDataInitializer implements ApplicationRunner {
         long amount = random.nextBoolean() ? (1 + random.nextInt(30)) * 10_000L : (3 + random.nextInt(60)) * 1_000L;
 
         demoClock.moveTo(time);
-        if (accountService.get(from.id(), fromAccountNo).balance() < amount + policy.transferFee()) {
+        if (accountService.get(from.id(), fromAccountNo).balance() < amount) {
             chargeService.charge(from.id(), newKey(),
                     new ChargeRequest(fromAccountNo, (4 + random.nextInt(7)) * 100_000L));
             demoClock.moveTo(time.plusMinutes(1 + random.nextInt(8)));
