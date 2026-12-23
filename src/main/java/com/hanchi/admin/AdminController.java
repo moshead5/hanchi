@@ -78,7 +78,7 @@ public class AdminController {
         return adminService.changeAccountStatus(adminId(jwt), accountNo, request);
     }
 
-    @Operation(summary = "감사 로그", description = "관리자가 회원과 계좌의 상태를 바꾼 기록을 최신순으로 커서 조회한다.")
+    @Operation(summary = "감사 로그", description = "관리자가 회원과 계좌의 상태를 바꾸거나 정산을 실행하고 조치한 기록을 최신순으로 커서 조회한다.")
     @ApiErrors(ErrorCode.INVALID_REQUEST)
     @GetMapping("/audit-logs")
     public AuditLogListResponse auditLogs(

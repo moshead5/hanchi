@@ -8,6 +8,8 @@ hanchi:
     password: ""
   docs:
     public: false
+  settlement:
+    auto: false
   rate-limit:
     client-ip-header: ""
   jwt:
