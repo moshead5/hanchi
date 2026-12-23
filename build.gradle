@@ -44,5 +44,35 @@ tasks.withType(JavaCompile).configureEach {
 }
 
 tasks.named('test') {
-    useJUnitPlatform()
+    useJUnitPlatform {
+        excludeTags 'load'
+    }
+}
+
+tasks.register('loadTest', Test) {
+    group = 'verification'
+    description = '송금 10,000건을 동시에 실행하고 원장과 잔액을 대조한다.'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform {
+        includeTags 'load'
+    }
+    outputs.upToDateWhen { false }
+    testLogging {
+        events 'passed', 'failed'
+        showStandardStreams = true
+        exceptionFormat = 'full'
+    }
+}
+
+tasks.register('lockBenchmark', JavaExec) {
+    group = 'verification'
+    description = '락 전략 3가지를 같은 부하로 비교한다. 예: gradlew lockBenchmark -Pconcurrency=64'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.hanchi.benchmark.LockBenchmark'
+    ['concurrency', 'accounts', 'warmup', 'seconds', 'rounds', 'retries'].each { name ->
+        if (project.hasProperty(name)) {
+            systemProperty "bench.$name", project.property(name)
+        }
+    }
 }
