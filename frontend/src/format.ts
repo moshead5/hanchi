@@ -1,0 +1,31 @@
+import type { Entry } from './api/types'
+
+export const won = (n: number) => n.toLocaleString('ko-KR') + '원'
+
+/** 1만 원 단위로 떨어지면 300만원처럼 짧게 쓴다. */
+export const shortWon = (n: number) =>
+  n >= 10_000 && n % 10_000 === 0 ? (n / 10_000).toLocaleString('ko-KR') + '만원' : won(n)
+
+export const accountNo = (no: string) => no.replace(/(\d{4})(?=\d)/g, '$1-')
+
+/** 입력값에서 숫자만 남긴다. */
+export const digits = (value: string, max: number) => value.replace(/\D/g, '').slice(0, max)
+
+const seoul = (options: Intl.DateTimeFormatOptions) =>
+  new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', ...options })
+const dateFormat = seoul({ month: 'long', day: 'numeric' })
+const timeFormat = seoul({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+export const day = (iso: string) => dateFormat.format(new Date(iso))
+export const time = (iso: string) => timeFormat.format(new Date(iso))
+
+export function describe(entry: Entry) {
+  const incoming = entry.side === 'CREDIT'
+  const type =
+    entry.txType === 'CHARGE' ? '충전' : entry.txType === 'REVERSAL' ? '송금 취소' : incoming ? '입금' : '송금'
+  return {
+    incoming,
+    type,
+    who: entry.counterpartyName ?? (entry.txType === 'CHARGE' ? '가상 머니 충전' : type),
+    signed: (incoming ? '+' : '−') + won(entry.amount),
+  }
+}
