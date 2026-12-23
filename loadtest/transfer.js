@@ -8,6 +8,7 @@ const RATES = (__ENV.RATES || '100').split(',').map(Number);
 const SECONDS = Number(__ENV.SECONDS || 300);
 const ACCOUNTS = Number(__ENV.ACCOUNTS || 1000);
 const HOT = __ENV.TARGET === 'hot';
+const SIDE_RATE = Number(__ENV.SIDE || 0);
 
 const TARGET_P95_MS = 300;
 const WARMUP_SECONDS = 30;
@@ -19,15 +20,23 @@ const SETUP_BATCH = 20;
 if (RATES.some((rate) => !Number.isInteger(rate) || rate < 1) || !(SECONDS >= 1)) {
   throw new Error('RATES는 100 또는 100,200,300처럼, SECONDS는 1 이상으로 적어 주세요.');
 }
-if (!Number.isInteger(ACCOUNTS) || ACCOUNTS < 2) {
-  throw new Error('ACCOUNTS는 2 이상이어야 합니다.');
+if (!Number.isInteger(ACCOUNTS) || ACCOUNTS < 4) {
+  throw new Error('ACCOUNTS는 4 이상이어야 합니다.');
+}
+if (!Number.isInteger(SIDE_RATE) || SIDE_RATE < 0) {
+  throw new Error('SIDE는 0 이상의 정수여야 합니다.');
 }
 // 운영 DB의 거래는 지울 수 없다. 공개 주소로 잘못 보내는 일을 막는다.
 if (!/^http:\/\/(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|100\.|host\.docker\.internal)/.test(BASE_URL)) {
   throw new Error(`내부망 주소에만 부하를 줄 수 있습니다: ${BASE_URL}`);
 }
 
-const steps = RATES.map((rate, i) => ({ name: `step${i + 1}_${rate}tps`, rate }));
+// SIDE를 주면 단계마다, 본 부하와 계좌가 겹치지 않는 송금을 함께 보내 다른 손님도 느려지는지 잰다.
+const steps = RATES.flatMap((rate, i) => {
+  const step = { name: `step${i + 1}_${rate}tps`, label: `${rate}`, rate, index: i, exec: 'main' };
+  return SIDE_RATE === 0 ? [step]
+    : [step, { ...step, name: `${step.name}_side`, label: `${SIDE_RATE} (다른 계좌)`, rate: SIDE_RATE, exec: 'side' }];
+});
 
 /** 앞 요청이 끝나지 않아도 정해진 속도로 새 요청을 보낸다. 서버가 느려져도 부하가 줄지 않는다. */
 function constantRate(rate, startTime, seconds) {
@@ -39,10 +48,12 @@ function constantRate(rate, startTime, seconds) {
   };
 }
 
-const scenarios = { warmup: constantRate(WARMUP_RATE, 0, WARMUP_SECONDS) };
+const scenarios = { warmup: { ...constantRate(WARMUP_RATE, 0, WARMUP_SECONDS), exec: 'main' } };
 const thresholds = {};
-steps.forEach(({ name, rate }, i) => {
-  scenarios[name] = constantRate(rate, WARMUP_SECONDS + GAP_SECONDS + i * (SECONDS + GAP_SECONDS), SECONDS);
+steps.forEach(({ name, rate, index, exec: run }) => {
+  scenarios[name] = {
+    ...constantRate(rate, WARMUP_SECONDS + GAP_SECONDS + index * (SECONDS + GAP_SECONDS), SECONDS), exec: run,
+  };
   thresholds[`http_req_duration{scenario:${name}}`] = [`p(95)<=${TARGET_P95_MS}`];
   thresholds[`http_req_failed{scenario:${name}}`] = ['rate==0'];
   thresholds[`http_reqs{scenario:${name}}`] = ['count>0'];
@@ -97,9 +108,18 @@ export function setup() {
   return users;
 }
 
-export default function (users) {
+export function main(users) {
+  // 다른 손님이 쓸 뒤쪽 절반은 남겨 둔다.
+  transfer(SIDE_RATE > 0 ? users.slice(0, users.length / 2) : users, HOT);
+}
+
+export function side(users) {
+  transfer(users.slice(users.length / 2), false);
+}
+
+function transfer(users, hot) {
   // hot이면 모두가 첫 계좌 하나로 보낸다. 같은 행을 잠그려고 줄을 서는 최악의 경우다.
-  const to = HOT ? 0 : Math.floor(Math.random() * users.length);
+  const to = hot ? 0 : Math.floor(Math.random() * users.length);
   const from = (to + 1 + Math.floor(Math.random() * (users.length - 1))) % users.length;
   const response = http.post(`${BASE_URL}/api/v1/transfers`, JSON.stringify({
     fromAccountNo: users[from].accountNo,
@@ -116,13 +136,13 @@ export function handleSummary(data) {
     const found = data.metrics[`${metric}{scenario:${name}}`];
     return found && found.values[key] !== undefined ? found.values[key] : 0;
   };
-  const rows = steps.map(({ name, rate }) => {
+  const rows = steps.map(({ name, label }) => {
     const total = value('http_reqs', name, 'count');
     const failed = Math.round(value('http_req_failed', name, 'rate') * total);
     const dropped = value('dropped_iterations', name, 'count');
     const ms = ['med', 'p(95)', 'p(99)', 'max'].map((key) => value('http_req_duration', name, key));
     const passed = total > 0 && failed === 0 && dropped === 0 && ms[1] <= TARGET_P95_MS;
-    return [rate, ((total - failed) / SECONDS).toFixed(1), total - failed, failed, dropped,
+    return [label, ((total - failed) / SECONDS).toFixed(1), total - failed, failed, dropped,
       ...ms.map((v) => v.toFixed(1)), passed ? '달성' : '미달'];
   });
   const allRequests = data.metrics.http_reqs.values.count;
