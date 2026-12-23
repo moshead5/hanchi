@@ -24,11 +24,22 @@ management:
       exposure:
         include: health
 
+springdoc:
+  swagger-ui:
+    # Swagger UI는 토큰 없이 문서를 읽으므로 문서를 공개할 때만 켠다.
+    enabled: ${hanchi.docs.public}
+  # 오류 응답은 OperationDocs가 API별로 넣는다.
+  default-produces-media-type: application/json
+  override-with-generic-response: false
+
 logging:
   pattern:
     correlation: "[%X{traceId:-}] "
 
 hanchi:
+  docs:
+    # false면 /v3/api-docs는 관리자만 읽을 수 있다. 로컬 개발에서만 true로 둔다.
+    public: ${API_DOCS_PUBLIC:false}
   jwt:
     secret: ${JWT_SECRET}
     access-token-ttl: 15m

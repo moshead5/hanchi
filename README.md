@@ -19,6 +19,7 @@ docker compose up -d --wait
 ```
 
 - Swagger UI: http://localhost:8080/swagger-ui.html
+  (`API_DOCS_PUBLIC=true`일 때만 열린다. 기본은 관리자만 `/v3/api-docs`를 읽을 수 있다)
 - 상태 확인: http://localhost:8080/actuator/health
 
 ## 테스트
