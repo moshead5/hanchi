@@ -1,9 +1,11 @@
 package com.hanchi.auth;
 
+import com.hanchi.common.db.LockRetry;
 import com.hanchi.common.error.BusinessException;
 import com.hanchi.common.error.ErrorCode;
 import com.hanchi.member.Member;
 import com.hanchi.member.MemberRepository;
+import com.hanchi.member.MemberService;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -21,21 +23,25 @@ public class AuthService {
     private static final int REFRESH_TOKEN_BYTES = 32;
 
     private final MemberRepository memberRepository;
+    private final MemberService memberService;
     private final RefreshTokenRepository refreshTokenRepository;
     private final AccessTokenIssuer accessTokenIssuer;
     private final PasswordEncoder passwordEncoder;
+    private final LockRetry lockRetry;
     private final JwtProperties properties;
     private final Clock clock;
     private final SecureRandom random = new SecureRandom();
     private final String dummyHash;
 
-    public AuthService(MemberRepository memberRepository, RefreshTokenRepository refreshTokenRepository,
-            AccessTokenIssuer accessTokenIssuer, PasswordEncoder passwordEncoder, JwtProperties properties,
-            Clock clock) {
+    public AuthService(MemberRepository memberRepository, MemberService memberService,
+            RefreshTokenRepository refreshTokenRepository, AccessTokenIssuer accessTokenIssuer,
+            PasswordEncoder passwordEncoder, LockRetry lockRetry, JwtProperties properties, Clock clock) {
         this.memberRepository = memberRepository;
+        this.memberService = memberService;
         this.refreshTokenRepository = refreshTokenRepository;
         this.accessTokenIssuer = accessTokenIssuer;
         this.passwordEncoder = passwordEncoder;
+        this.lockRetry = lockRetry;
         this.properties = properties;
         this.clock = clock;
         this.dummyHash = passwordEncoder.encode("dummy-password");
@@ -87,6 +93,31 @@ public class AuthService {
     @Transactional
     public void logout(Long memberId, String rawToken) {
         refreshTokenRepository.revokeOwned(RefreshToken.hash(rawToken), memberId, LocalDateTime.now(clock));
+    }
+
+    /**
+     * 비밀번호를 바꾸고 모든 기기의 로그인을 푼 뒤, 요청한 기기가 쓸 토큰을 새로 발급한다.
+     * 재발급과 같은 순서(토큰, 회원)로 락을 잡는다.
+     */
+    public TokenResponse changePassword(Long memberId, ChangePasswordRequest request) {
+        memberService.requireActive(memberId);
+        String verifiedHash = memberService.verifyPassword(memberId, request.currentPassword());
+        if (request.currentPassword().equals(request.newPassword())) {
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, "지금 비밀번호와 다른 비밀번호를 입력해 주세요.");
+        }
+        String newHash = passwordEncoder.encode(request.newPassword());
+        return lockRetry.execute(() -> {
+            refreshTokenRepository.deleteAll(memberId);
+            Member member = memberRepository.findByIdForUpdate(memberId)
+                    .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
+            member.requireActive();
+            // 확인하는 사이 다른 요청이 비밀번호를 바꿨으면, 이 요청이 확인한 비밀번호는 더 이상 맞지 않는다.
+            if (!member.getPasswordHash().equals(verifiedHash)) {
+                throw new BusinessException(ErrorCode.PASSWORD_MISMATCH);
+            }
+            member.changePassword(newHash);
+            return issueTokens(member);
+        });
     }
 
     /** 회원을 잠글 때 쓴다. 이 호출은 영속성 컨텍스트를 비우므로 바꾼 엔티티를 먼저 flush해야 한다. */
