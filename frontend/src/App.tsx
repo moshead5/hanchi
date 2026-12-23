@@ -2,13 +2,15 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import type { Session } from './api/client'
 import Layout from './components/Layout'
 import ApiDocs from './pages/ApiDocs'
+import AuditLogs from './pages/AuditLogs'
 import History from './pages/History'
 import Home from './pages/Home'
 import Login from './pages/Login'
+import Members from './pages/Members'
 import Transfer from './pages/Transfer'
 import { useSession } from './session'
 
-const start = (role?: Session['role']) => (role === 'ADMIN' ? '/admin/api-docs' : role ? '/' : '/login')
+const start = (role?: Session['role']) => (role === 'ADMIN' ? '/admin/members' : role ? '/' : '/login')
 
 function Only({ role }: { role: Session['role'] }) {
   const session = useSession()
@@ -28,6 +30,8 @@ export default function App() {
         <Route path="/history" element={<History />} />
       </Route>
       <Route element={<Only role="ADMIN" />}>
+        <Route path="/admin/members" element={<Members />} />
+        <Route path="/admin/audit-logs" element={<AuditLogs />} />
         <Route path="/admin/api-docs" element={<ApiDocs />} />
       </Route>
       <Route path="*" element={home} />

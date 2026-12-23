@@ -15,6 +15,8 @@ const seoul = (options: Intl.DateTimeFormatOptions) =>
   new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', ...options })
 const dateFormat = seoul({ month: 'long', day: 'numeric' })
 const timeFormat = seoul({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+const fullDayFormat = seoul({ year: 'numeric', month: 'long', day: 'numeric' })
+export const fullDay = (iso: string) => fullDayFormat.format(new Date(iso))
 export const day = (iso: string) => dateFormat.format(new Date(iso))
 export const time = (iso: string) => timeFormat.format(new Date(iso))
 
