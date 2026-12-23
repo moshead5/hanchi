@@ -35,7 +35,7 @@ function MyName({ email }: { email: string }) {
 
 export default function Layout({ session }: { session: Session }) {
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div className="group flex min-h-dvh flex-col lg:has-data-split:h-dvh">
       <header className="border-b border-line">
         <div className="mx-auto flex max-w-290 flex-wrap items-center gap-x-7 gap-y-1 px-6 py-2">
           <NavLink to="/" aria-label="한치 첫 화면" className="inline-flex min-h-11 items-center text-sea">
@@ -62,7 +62,7 @@ export default function Layout({ session }: { session: Session }) {
         </div>
       </header>
       <Outlet />
-      <footer className="mt-auto border-t border-line">
+      <footer className="mt-auto border-t border-line lg:group-has-data-split:hidden">
         <p className="mx-auto max-w-290 px-6 py-4.5 text-sm text-mute">
           가상 머니를 쓰는 학습용 프로젝트입니다. 실제 돈은 오가지 않습니다.
         </p>

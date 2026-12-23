@@ -3,7 +3,7 @@ import { api, authorized, publicApi, rawRequest } from '../api/client'
 import { buildRequest, type Endpoint, type OpenApi, parse, type Permission } from '../api/openapi'
 import type { Account, Tokens } from '../api/types'
 import AdminTitle from '../components/AdminTitle'
-import { ListPanel, reveal, splitDetail, splitItem, splitMain } from '../components/Split'
+import Split, { reveal, splitItem } from '../components/Split'
 import { Alert, Field, input, Loading, primary, secondary } from '../components/ui'
 import { time } from '../format'
 import { useLoad } from '../useLoad'
@@ -55,71 +55,71 @@ export default function ApiDocs() {
           </button>
         </div>
       </AdminTitle>
-      <main className={splitMain}>
-        {error && <div className="pt-8 lg:col-span-2"><Alert onRetry={reload}>{error}</Alert></div>}
-        {!data && !error && <Loading />}
-        {data && (
-          <ListPanel
-            label="API 목록"
-            top={
-              <>
-                <Field id="q" type="search" label="이름이나 경로로 찾기" placeholder="예: 송금, /transfers" value={query} onChange={(e) => setQuery(e.target.value)} />
-                <p role="status" className="mt-2 mb-3.5 text-sm text-mute">
-                  {found.length ? `${word ? '찾은 API' : 'API'} ${found.length}개` : '맞는 API가 없습니다. 다른 이름으로 찾아보세요.'}
-                </p>
-              </>
-            }
-          >
-            {groups.map((group) => (
-              <section key={group} className="mb-5.5">
-                <h2 className="border-t-2 border-ink pt-3 pb-2 font-semibold">{group}</h2>
-                <ul>
-                  {found.filter((e) => e.group === group).map((e) => (
-                    <li key={e.id} className="border-t border-reef">
-                      <button
-                        type="button"
-                        aria-current={e === selected}
-                        onClick={() => pick(e.id)}
-                        className={`${splitItem} grid grid-cols-[54px_minmax(0,1fr)] items-baseline gap-x-2`}
-                      >
-                        <span className={`text-[13px] font-bold ${e === selected ? '' : (METHOD_COLOR[e.method] ?? '')}`}>{e.method}</span>
-                        <span className="font-medium">{e.name}</span>
-                        <span className={`col-start-2 text-[13px] leading-snug wrap-anywhere ${e === selected ? 'text-foam' : 'text-mute'}`}>{e.path.replace('/api/v1', '')}</span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ))}
-          </ListPanel>
-        )}
-        {selected && (
-          <article ref={detail} aria-label="API 상세" className={splitDetail}>
-            <div className="border-t-2 border-ink pt-4.5">
-              <h2 className="text-[28px] leading-snug font-bold">{selected.name}</h2>
-              <p className="mt-2 font-mono text-[17px] wrap-anywhere">
-                <strong className={METHOD_COLOR[selected.method]}>{selected.method}</strong> {selected.path}
+      {!selected && (
+        <main className="mx-auto w-full max-w-290 px-6 pt-8 pb-14">
+          {error ? <Alert onRetry={reload}>{error}</Alert> : <Loading />}
+        </main>
+      )}
+      {selected && (
+        <Split
+          listLabel="API 목록"
+          top={
+            <>
+              <Field id="q" type="search" label="이름이나 경로로 찾기" placeholder="예: 송금, /transfers" value={query} onChange={(e) => setQuery(e.target.value)} />
+              <p role="status" className="mt-2 mb-3.5 text-sm text-mute">
+                {found.length ? `${word ? '찾은 API' : 'API'} ${found.length}개` : '맞는 API가 없습니다. 다른 이름으로 찾아보세요.'}
               </p>
-              <p className="mt-3 max-w-[62ch]">{selected.description}</p>
-              <p className="mt-1.5 text-[15px] text-mute">권한: {PERMISSION[selected.permission]}</p>
-            </div>
-            <Runner key={selected.id} endpoint={selected} member={member} setMember={setMember} />
-            <section>
-              <h3 className={heading}>오류</h3>
-              <dl className="text-[15px]">
-                {selected.errors.map((e) => (
-                  <div key={e.code} className="grid gap-x-4 gap-y-0.5 border-t border-line py-2.5 sm:grid-cols-2">
-                    <dt className="font-semibold wrap-anywhere">
-                      <span className="text-coral">{e.status}</span> <span className="text-sm">{e.code}</span>
-                    </dt>
-                    <dd className="text-mute">{e.meaning}</dd>
-                  </div>
+            </>
+          }
+          list={groups.map((group) => (
+            <section key={group} className="mb-5.5">
+              <h2 className="border-t-2 border-ink pt-3 pb-2 font-semibold">{group}</h2>
+              <ul>
+                {found.filter((e) => e.group === group).map((e) => (
+                  <li key={e.id} className="border-t border-reef">
+                    <button
+                      type="button"
+                      aria-current={e === selected}
+                      onClick={() => pick(e.id)}
+                      className={`${splitItem} grid grid-cols-[54px_minmax(0,1fr)] items-baseline gap-x-2`}
+                    >
+                      <span className={`text-[13px] font-bold ${e === selected ? '' : (METHOD_COLOR[e.method] ?? '')}`}>{e.method}</span>
+                      <span className="font-medium">{e.name}</span>
+                      <span className={`col-start-2 text-[13px] leading-snug wrap-anywhere ${e === selected ? 'text-foam' : 'text-mute'}`}>{e.path.replace('/api/v1', '')}</span>
+                    </button>
+                  </li>
                 ))}
-              </dl>
+              </ul>
             </section>
-          </article>
-        )}
-      </main>
+          ))}
+          detailLabel="API 상세"
+          detailRef={detail}
+        >
+          {error && <Alert onRetry={reload}>{error}</Alert>}
+          <div className="border-t-2 border-ink pt-4.5">
+            <h2 className="text-[28px] leading-snug font-bold">{selected.name}</h2>
+            <p className="mt-2 font-mono text-[17px] wrap-anywhere">
+              <strong className={METHOD_COLOR[selected.method]}>{selected.method}</strong> {selected.path}
+            </p>
+            <p className="mt-3 max-w-[62ch]">{selected.description}</p>
+            <p className="mt-1.5 text-[15px] text-mute">권한: {PERMISSION[selected.permission]}</p>
+          </div>
+          <Runner key={selected.id} endpoint={selected} member={member} setMember={setMember} />
+          <section>
+            <h3 className={heading}>오류</h3>
+            <dl className="text-[15px]">
+              {selected.errors.map((e) => (
+                <div key={e.code} className="grid gap-x-4 gap-y-0.5 border-t border-line py-2.5 sm:grid-cols-2">
+                  <dt className="font-semibold wrap-anywhere">
+                    <span className="text-coral">{e.status}</span> <span className="text-sm">{e.code}</span>
+                  </dt>
+                  <dd className="text-mute">{e.meaning}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        </Split>
+      )}
     </>
   )
 }
