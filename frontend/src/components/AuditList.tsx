@@ -9,6 +9,8 @@ const ACTION: Record<AuditLog['action'], string> = {
   MEMBER_UNLOCK: '회원 잠금 해제',
   ACCOUNT_FREEZE: '계좌 동결',
   ACCOUNT_UNFREEZE: '계좌 동결 해제',
+  SETTLEMENT_RUN: '정산 실행',
+  DIFF_RESOLVE: '불일치 조치',
 }
 const blocking = (action: AuditLog['action']) => action === 'MEMBER_LOCK' || action === 'ACCOUNT_FREEZE'
 
@@ -32,7 +34,7 @@ export default function AuditList({ memberId }: { memberId?: number }) {
             <div className="min-w-0">
               <p className="wrap-anywhere">{log.reason}</p>
               <p className="flex flex-wrap gap-x-3 text-sm text-mute">
-                {!memberId && (
+                {!memberId && log.memberId && (
                   <Link to={`/admin/members?member=${log.memberId}`} className="font-semibold text-sea underline-offset-4 hover:underline">
                     {log.memberName} 회원
                   </Link>
