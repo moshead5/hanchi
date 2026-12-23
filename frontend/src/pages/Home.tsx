@@ -417,7 +417,7 @@ function LimitForm({ account, onDone, onCancel }: { account: AccountDetail; onDo
           id="limit-password"
           label="비밀번호 확인"
           type="password"
-          autoComplete="current-password"
+          autoComplete="new-password" // 본인 확인용이라 저장된 비밀번호가 채워지지 않게 한다. 크롬은 off를 무시할 수 있다.
           required
           hint="한도를 올릴 때만 확인합니다."
           value={password}
