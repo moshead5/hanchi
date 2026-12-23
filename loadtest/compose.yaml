@@ -1,0 +1,89 @@
+# 부하 테스트 전용 환경. 운영 DB와 완전히 분리되고, 끝나면 `down -v`로 통째로 지운다.
+# 여기 적힌 비밀번호와 서명 키는 이 환경에서만 쓰는 값이다. 운영에 쓰면 안 된다.
+name: hanchi-loadtest
+
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      TZ: Asia/Seoul
+      MYSQL_DATABASE: hanchi
+      MYSQL_USER: hanchi
+      MYSQL_PASSWORD: loadtest-only
+      MYSQL_ROOT_PASSWORD: loadtest-only
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./mysql/exporter-user.sql:/docker-entrypoint-initdb.d/exporter-user.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uhanchi -ploadtest-only --silent"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  app:
+    image: eclipse-temurin:21-jre
+    command: ["java", "-jar", "/app/hanchi.jar"]
+    # 부하를 주는 PC에서 접속해야 하므로 내부망에 연다. 공유기에서 이 포트를 외부로 넘기지 않는다.
+    ports:
+      - "${LOADTEST_PORT:-18080}:8080"
+    volumes:
+      - ../build/libs/hanchi-0.0.1-SNAPSHOT.jar:/app/hanchi.jar:ro
+    environment:
+      TZ: Asia/Seoul
+      JAVA_TOOL_OPTIONS: -Xmx1g
+      DB_HOST: mysql
+      DB_USERNAME: hanchi
+      DB_PASSWORD: loadtest-only
+      JWT_SECRET: loadtest-only-loadtest-only-loadtest-only
+      # 컨테이너 안에서만 열린다. ports에 추가하지 않는다.
+      MANAGEMENT_PORT: 9090
+      SPRING_DATASOURCE_HIKARI_MAXIMUMPOOLSIZE: ${DB_POOL_SIZE:-10}
+      # 한 대에서 회원 수백 명을 만들고 오래 측정하려고 운영과 다르게 두는 값. 송금 처리에는 영향이 없다.
+      HANCHI_RATELIMIT_LOGINPERIP_LIMIT: 1000000
+      HANCHI_RATELIMIT_SIGNUPPERIP_LIMIT: 1000000
+      HANCHI_JWT_ACCESSTOKENTTL: 6h
+      HANCHI_SETTLEMENT_AUTO: "false"
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+
+  grafana:
+    image: grafana/grafana:13.1.13
+    # 로그인 없이 보므로 서버 자신에게만 연다. 다른 PC에서는 SSH 터널로 접속한다.
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-13000}:3000"
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/hanchi.json
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+
+  mysqld-exporter:
+    image: prom/mysqld-exporter:v0.21.0
+    command: ["--mysqld.address=mysql:3306", "--mysqld.username=exporter"]
+    environment:
+      MYSQLD_EXPORTER_PASSWORD: loadtest-only
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  # 미니PC 전체의 CPU, 메모리, 디스크를 잰다. 다른 서비스가 쓰는 양도 함께 보인다.
+  node-exporter:
+    image: prom/node-exporter:v1.13.1
+    command: ["--path.rootfs=/host"]
+    pid: host
+    volumes:
+      - /:/host:ro
+
+volumes:
+  mysql-data:
+  prometheus-data:
