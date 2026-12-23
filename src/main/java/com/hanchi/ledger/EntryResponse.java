@@ -1,0 +1,47 @@
+package com.hanchi.ledger;
+
+import com.hanchi.account.NameMasker;
+import com.hanchi.common.config.TimeConfig;
+import io.swagger.v3.oas.annotations.media.Schema;
+import java.time.OffsetDateTime;
+
+public record EntryResponse(
+        @Schema(description = "분개 ID", example = "9012")
+        Long entryId,
+
+        @Schema(description = "거래번호", example = "01KD5B3V7Q8M2N4P6R9S1T5W0X")
+        String txNo,
+
+        @Schema(description = "거래 유형", example = "TRANSFER")
+        TransactionType txType,
+
+        @Schema(description = "DEBIT은 나간 돈, CREDIT은 들어온 돈", example = "DEBIT")
+        EntrySide side,
+
+        @Schema(description = "잔액이 바뀐 금액(원). 보낸 경우 수수료 포함", example = "50500")
+        long amount,
+
+        @Schema(description = "이 중 내가 낸 수수료(원)", example = "500")
+        long fee,
+
+        @Schema(description = "거래 직후 잔액(원)", example = "150000")
+        Long balanceAfter,
+
+        @Schema(description = "메모. 없으면 null", example = "점심값")
+        String memo,
+
+        @Schema(description = "가린 상대방 이름. 충전은 null", example = "홍*동")
+        String counterpartyName,
+
+        @Schema(description = "취소된 거래인지 여부", example = "false")
+        boolean reversed,
+
+        @Schema(description = "거래 시각", example = "2027-01-10T12:30:01+09:00")
+        OffsetDateTime createdAt) {
+
+    static EntryResponse from(EntryRow row) {
+        return new EntryResponse(row.entryId(), row.txNo(), row.txType(), row.side(), row.amount(),
+                row.side() == EntrySide.DEBIT ? row.fee() : 0, row.balanceAfter(), row.memo(),
+                NameMasker.mask(row.counterpartyName()), row.reversed(), TimeConfig.toOffset(row.createdAt()));
+    }
+}

@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>송금</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0;word-break:keep-all}
+a{color:#0A5A9C;text-decoration:none}a:hover{color:#063B6E}
+button,input,select{font:inherit}
+:focus-visible{outline:3px solid #5FB0DC;outline-offset:2px}
+.t{border-collapse:separate;border-spacing:0;overflow:clip}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:0}
+@keyframes rise{from{opacity:0;transform:translateY(18px)}}@keyframes grow{from{transform:scaleX(0)}}@keyframes up{from{transform:scaleY(0)}}
+@keyframes pop{0%{transform:scale(.4);opacity:0}65%{transform:scale(1.08);opacity:1}}@keyframes float{50%{transform:translateY(-12px) rotate(3deg)}}@keyframes sway{50%{transform:rotate(9deg)}}
+@keyframes swim{from{transform:translateX(104%)}to{transform:translateX(-22%)}}.swim{animation:swim 30s linear infinite}@keyframes gl{50%{opacity:.13}}.glow{animation:gl 7s ease-in-out infinite}
+@keyframes drift{to{transform:translateX(-50%)}}@keyframes bub{0%{transform:translateY(30px);opacity:0}20%{opacity:.8}100%{transform:translateY(-260px);opacity:0}}@keyframes ping{to{transform:scale(2.8);opacity:0}}@keyframes draw{from{stroke-dashoffset:60}}
+.rise{animation:rise .6s cubic-bezier(.2,.8,.3,1) backwards}.grow{transform-origin:0 50%;animation:grow 1.1s cubic-bezier(.2,.8,.2,1) backwards}.up{transform-origin:50% 100%;animation:up .8s cubic-bezier(.2,.9,.3,1.15) backwards}
+.pop{animation:pop .6s ease-out backwards}.float{animation:float 5s ease-in-out infinite}.sway{animation:sway 2.6s ease-in-out infinite}.drift{animation:drift 16s linear infinite}.bub{animation:bub 6s ease-in infinite}
+.lift{transition:transform .2s,box-shadow .2s}.lift:hover{transform:translateY(-3px);box-shadow:0 10px 24px rgba(6,50,90,.13)}.row{transition:background .15s}.row:hover{background:#EFF8FB}
+button,a{transition:transform .12s,filter .15s}button:active,a:active{transform:scale(.97)}button:hover{filter:brightness(1.06)}
+@media(max-width:560px){.hp{display:none!important}}
+@keyframes fly{from{left:0}}@keyframes backa{0%{left:0;opacity:1}45%{left:calc(50% - 34px);opacity:1}80%{left:0;opacity:1}100%{left:0;opacity:0}}@keyframes backb{0%{left:0;opacity:1}45%{left:calc(50% - 34px);opacity:1}80%{left:0;opacity:1}100%{left:0;opacity:0}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div style="min-height: 820px; box-sizing: border-box; background: #FFFFFF; color: #121417; font-family: 'IBM Plex Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; font-size: 16px; line-height: 1.5; display: flex; flex-direction: column"><header style="background: #FFFFFF; border-bottom: 1px solid #D6E4EA">
+<div style="max-width: 1160px; box-sizing: border-box; margin: 0 auto; padding: 8px 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 28px">
+<a href="Home.dc.html" aria-label="한치 첫 화면" style="display: inline-flex; min-height: 44px; align-items: center"><span style="display: inline-flex; align-items: center; gap: 10px; font-size: 22px; font-weight: 700; color: #0A5A9C"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><path d="M2 4v18M24 4v18M7.5 9v8M13 6v14M18.5 9v8" fill="none" stroke="currentColor" stroke-width="2.4"></path></svg>한치</span></a>
+<nav aria-label="주 메뉴" style="display: flex; flex-wrap: wrap; flex-grow: 1"><a href="Home.dc.html" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; font-weight: 500; color: #5B616B; box-shadow: inset 0 -3px 0 transparent">홈</a><a href="Transfer.dc.html" aria-current="page" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; font-weight: 600; color: #121417; box-shadow: inset 0 -3px 0 #0A5A9C">송금</a><a href="History.dc.html" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; font-weight: 500; color: #5B616B; box-shadow: inset 0 -3px 0 transparent">거래 내역</a></nav>
+<div style="display: flex; align-items: center; gap: 18px; flex-wrap: wrap"><span style="font-size: 15px; font-weight: 500; color: #C4500C">예시 데이터</span><a href="Main.dc.html" style="display: inline-flex; align-items: center; min-height: 44px; font-size: 15px; font-weight: 500">관리자 화면</a><span style="font-size: 15px; font-weight: 600">김성원</span><a href="Login.dc.html" style="display: inline-flex; align-items: center; min-height: 44px; font-size: 15px; color: #5B616B">로그아웃</a></div>
+</div>
+</header>
+<main style="width: 100%; max-width: 1160px; box-sizing: border-box; margin: 0 auto; padding: 32px 24px 48px; display: flex; flex-direction: column; gap: 44px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 28px"><h1 style="margin: 0; font-size: 34px; font-weight: 700; line-height: 1.2">{{ title }}</h1>
+<ol aria-label="진행 단계" style="margin: 0; padding: 0; list-style: none; display: flex; gap: 18px; font-size: 15px"><sc-for list="{{ steps }}" as="t" hint-placeholder-count="3"><li style="display: flex; align-items: center; gap: 8px; font-weight: {{ t.w }}; color: {{ t.c }}"><span style="width: 12px; height: 12px; border-radius: 50%; background: {{ t.bg }}; transition: background .3s"></span>{{ t.n }}</li></sc-for></ol></div>
+<div style="display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start">
+<section style="flex: 1.4 1 460px; min-width: 0; box-sizing: border-box; border-top: 2px solid #121417; padding: 18px 0 0">
+<sc-if value="{{ isForm }}" hint-placeholder-val="{{ true }}">
+<form onSubmit="{{ next }}" style="display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; flex-direction: column; gap: 6px"><label for="from" style="font-size: 15px; font-weight: 500">보내는 계좌</label><select id="from" style="width: 100%; box-sizing: border-box; height: 52px; padding: 0 16px; border: 1px solid #8A909B; border-radius: 3px; background: #FFFFFF; color: #121417; font-size: 17px"><option>1000-0000-0012 (150,000원)</option></select></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><label for="to" style="font-size: 15px; font-weight: 500">받는 계좌</label><input id="to" inputMode="numeric" value="{{ to }}" onChange="{{ setTo }}" aria-describedby="holder" style="width: 100%; box-sizing: border-box; height: 52px; padding: 0 16px; border: 1px solid #8A909B; border-radius: 3px; background: #FFFFFF; color: #121417; font-size: 17px"><p id="holder" aria-live="polite" style="margin: 0; font-size: 15px; font-weight: 500; color: {{ holderColor }}">{{ holder }}</p></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><label for="amt" style="font-size: 15px; font-weight: 500">보낼 금액</label><div style="display: flex; align-items: baseline; gap: 8px; border-bottom: 2px solid #0A5A9C"><input id="amt" inputMode="numeric" value="{{ amtText }}" onChange="{{ setAmt }}" placeholder="0" aria-describedby="amtmsg" style="flex: 1 1 0; min-width: 0; width: 100%; height: 68px; border: 0; background: transparent; padding: 0; color: #121417; font-size: 46px; font-weight: 700; letter-spacing: -0.02em"><span style="font-size: 28px; font-weight: 600">원</span></div>
+<p id="amtmsg" aria-live="polite" style="margin: 2px 0 0; font-size: 15px; color: {{ msgColor }}">{{ msg }}</p>
+<div style="display: flex; flex-wrap: wrap; gap: 8px; padding-top: 6px"><button type="button" onClick="{{ add1 }}" style="min-height: 44px; padding: 0 16px; border: 1px solid #8A909B; border-radius: 3px; background: #FFFFFF; color: #121417; font-size: 15px; font-weight: 500; cursor: pointer">+1만원</button><button type="button" onClick="{{ add5 }}" style="min-height: 44px; padding: 0 16px; border: 1px solid #8A909B; border-radius: 3px; background: #FFFFFF; color: #121417; font-size: 15px; font-weight: 500; cursor: pointer">+5만원</button><button type="button" onClick="{{ addMax }}" style="min-height: 44px; padding: 0 16px; border: 1px solid #8A909B; border-radius: 3px; background: #FFFFFF; color: #121417; font-size: 15px; font-weight: 500; cursor: pointer">최대 금액</button><button type="button" onClick="{{ clear }}" style="min-height: 44px; padding: 0 16px; border: 1px solid #8A909B; border-radius: 3px; background: #FFFFFF; color: #121417; font-size: 15px; font-weight: 500; cursor: pointer">지우기</button></div></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><label for="memo" style="font-size: 15px; font-weight: 500">받는 분에게 표시할 메모 (선택)</label><input id="memo" maxLength="50" value="{{ memo }}" onChange="{{ setMemo }}" style="width: 100%; box-sizing: border-box; height: 52px; padding: 0 16px; border: 1px solid #8A909B; border-radius: 3px; background: #FFFFFF; color: #121417; font-size: 17px"></div>
+<button type="submit" disabled="{{ bad }}" style="display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: 0 24px; border: 0; border-radius: 3px; background: #0A5A9C; color: #FFFFFF; font-size: 17px; font-weight: 600; cursor: pointer; opacity: {{ op }}">다음</button>
+</form>
+</sc-if>
+<sc-if value="{{ isConfirm }}" hint-placeholder-val="{{ false }}">
+<div class="rise" style="display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; align-items: center; gap: 12px"><span aria-hidden="true" style="display: inline-flex; align-items: center; justify-content: center; width: 56px; height: 56px; flex-shrink: 0; border-radius: 50%; background: #FFE3D3; color: #8A3408; font-size: 20px; font-weight: 600">김</span><div aria-hidden="true" style="position: relative; flex-grow: 1; height: 56px"><div style="position: absolute; left: 0; right: 0; top: 27px; border-top: 2px dashed #8CC3E0"></div><span style="position: absolute; top: 12px; left: 0; width: 32px; height: 32px; box-sizing: border-box; border-radius: 50%; border: 3px solid #FFFFFF; background: #0A5A9C; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 700; box-shadow: 0 3px 8px rgba(6,50,90,.25)">원</span></div><span aria-hidden="true" style="display: inline-flex; align-items: center; justify-content: center; width: 56px; height: 56px; flex-shrink: 0; border-radius: 50%; background: #D3ECF5; color: #0A5A9C; font-size: 20px; font-weight: 600">홍</span></div>
+<p style="margin: 0; font-size: 28px; font-weight: 600; line-height: 1.4">홍*동님에게<br><strong style="font-size: 46px; font-weight: 700; letter-spacing: -0.02em">{{ amtText }}원</strong>을 보낼까요?</p>
+<dl style="margin: 0"><div style="display: flex; justify-content: space-between; gap: 16px; padding: 11px 0; border-top: 1px solid #D6E4EA"><dt style="color: #5B616B; white-space: nowrap">받는 계좌</dt><dd style="margin: 0; text-align: right; font-weight: 500; overflow-wrap: anywhere">1000-0000-0027</dd></div><div style="display: flex; justify-content: space-between; gap: 16px; padding: 11px 0; border-top: 1px solid #D6E4EA"><dt style="color: #5B616B; white-space: nowrap">수수료</dt><dd style="margin: 0; text-align: right; font-weight: 500; overflow-wrap: anywhere">500원</dd></div><div style="display: flex; justify-content: space-between; gap: 16px; padding: 11px 0; border-top: 1px solid #D6E4EA"><dt style="color: #5B616B; white-space: nowrap">총 출금액</dt><dd style="margin: 0; text-align: right; font-weight: 500; overflow-wrap: anywhere">{{ total }}원</dd></div><div style="display: flex; justify-content: space-between; gap: 16px; padding: 11px 0; border-top: 1px solid #D6E4EA"><dt style="color: #5B616B; white-space: nowrap">송금 후 잔액</dt><dd style="margin: 0; text-align: right; font-weight: 500; overflow-wrap: anywhere">{{ after }}원</dd></div><div style="display: flex; justify-content: space-between; gap: 16px; padding: 11px 0; border-top: 1px solid #D6E4EA"><dt style="color: #5B616B; white-space: nowrap">메모</dt><dd style="margin: 0; text-align: right; font-weight: 500; overflow-wrap: anywhere">{{ memoText }}</dd></div></dl>
+<div style="display: flex; flex-wrap: wrap; gap: 12px"><button type="button" onClick="{{ back }}" style="flex: 1 1 120px; display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: 0 24px; border: 1px solid #0A5A9C; border-radius: 3px; background: #FFFFFF; color: #0A5A9C; font-size: 17px; font-weight: 600; cursor: pointer">수정</button><button type="button" onClick="{{ send }}" style="flex: 2 1 200px; display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: 0 24px; border: 0; border-radius: 3px; background: #0A5A9C; color: #FFFFFF; font-size: 17px; font-weight: 600; cursor: pointer">보내기</button></div>
+</div>
+</sc-if>
+<sc-if value="{{ isDone }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; align-items: center; gap: 12px"><span aria-hidden="true" style="display: inline-flex; align-items: center; justify-content: center; width: 56px; height: 56px; flex-shrink: 0; border-radius: 50%; background: #FFE3D3; color: #8A3408; font-size: 20px; font-weight: 600">김</span><div aria-hidden="true" style="position: relative; flex-grow: 1; height: 56px"><div style="position: absolute; left: 0; right: 0; top: 27px; border-top: 2px dashed #8CC3E0"></div><span style="position: absolute; top: 12px; left: calc(100% - 32px); animation: fly 1.1s cubic-bezier(.5,0,.2,1) backwards; width: 32px; height: 32px; box-sizing: border-box; border-radius: 50%; border: 3px solid #FFFFFF; background: #0A5A9C; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 700; box-shadow: 0 3px 8px rgba(6,50,90,.25)">원</span><span style="position: absolute; top: 12px; left: 0; opacity: 0; animation: {{ bounce }} 1.3s ease-in-out; width: 32px; height: 32px; box-sizing: border-box; border-radius: 50%; border: 3px solid #FFFFFF; background: #C4500C; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 700; box-shadow: 0 3px 8px rgba(6,50,90,.25)">원</span><sc-if value="{{ again }}" hint-placeholder-val="{{ false }}"><span class="pop" style="position: absolute; left: 50%; top: -2px; width: 4px; height: 60px; margin-left: -2px; border-radius: 2px; background: #C4500C"></span></sc-if></div><span aria-hidden="true" style="display: inline-flex; align-items: center; justify-content: center; width: 56px; height: 56px; flex-shrink: 0; border-radius: 50%; background: #D3ECF5; color: #0A5A9C; font-size: 20px; font-weight: 600">홍</span></div>
+<div class="rise" style="animation-delay: .4s"><svg class="pop" style="animation-delay: .9s" width="52" height="52" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="26" fill="#0A5A9C"></circle><path d="M15 27l8 8 15-17" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-dasharray="60" style="animation: draw .5s 1.2s ease-out backwards"></path></svg><p style="margin: 14px 0 0; font-size: 28px; font-weight: 600; line-height: 1.4">홍*동님에게<br><strong style="font-size: 46px; font-weight: 700; letter-spacing: -0.02em">{{ amtText }}원</strong>을 보냈습니다</p></div>
+<dl style="margin: 0"><div style="display: flex; justify-content: space-between; gap: 16px; padding: 11px 0; border-top: 1px solid #D6E4EA"><dt style="color: #5B616B; white-space: nowrap">수수료</dt><dd style="margin: 0; text-align: right; font-weight: 500; overflow-wrap: anywhere">500원</dd></div><div style="display: flex; justify-content: space-between; gap: 16px; padding: 11px 0; border-top: 1px solid #D6E4EA"><dt style="color: #5B616B; white-space: nowrap">송금 후 잔액</dt><dd style="margin: 0; text-align: right; font-weight: 500; overflow-wrap: anywhere">{{ after }}원</dd></div><div style="display: flex; justify-content: space-between; gap: 16px; padding: 11px 0; border-top: 1px solid #D6E4EA"><dt style="color: #5B616B; white-space: nowrap">거래번호</dt><dd style="margin: 0; text-align: right; font-weight: 500; overflow-wrap: anywhere">01KEJ8N3V5R7CTXQ2WZ9AYDGHK</dd></div></dl>
+<div style="padding: 16px 0; border-top: 1px solid #D6E4EA; border-bottom: 1px solid #D6E4EA; display: flex; flex-direction: column; gap: 12px"><p style="margin: 0; font-size: 15px" aria-live="polite">{{ replayText }}</p><button type="button" onClick="{{ replay }}" style="align-self: flex-start; min-height: 44px; padding: 0 16px; border: 1px solid #0A5A9C; border-radius: 3px; background: #FFFFFF; color: #0A5A9C; font-weight: 600; cursor: pointer">같은 요청 다시 보내기</button></div>
+<div style="display: flex; flex-wrap: wrap; gap: 12px"><button type="button" onClick="{{ reset }}" style="flex: 1 1 160px; display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: 0 24px; border: 1px solid #0A5A9C; border-radius: 3px; background: #FFFFFF; color: #0A5A9C; font-size: 17px; font-weight: 600; cursor: pointer">새로 송금</button><a href="History.dc.html" style="flex: 1 1 160px; display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: 0 24px; border: 0; border-radius: 3px; background: #0A5A9C; color: #FFFFFF; font-size: 17px; font-weight: 600; cursor: pointer">거래 내역 보기</a></div>
+</div>
+</sc-if>
+</section>
+<aside style="flex: 1 1 340px; min-width: 0; box-sizing: border-box; padding: clamp(20px, 3vw, 28px); background: #E0F1F7; display: flex; flex-direction: column; gap: 20px">
+<div><h2 style="margin: 0; font-size: 20px; font-weight: 600">{{ ledTitle }}</h2><p style="margin: 4px 0 0; font-size: 15px; color: #5B616B">보낸 쪽과 받은 쪽의 합은 항상 같습니다.</p></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><div style="display: flex; justify-content: space-between; gap: 12px; align-items: baseline"><span><strong style="font-weight: 600">김성원</strong> <span style="font-size: 14px; color: #5B616B">차변</span></span><span style="font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap">{{ total }}원</span></div><div class="grow" style="height: 20px; background: #C4500C; border-radius: 0 4px 4px 0"></div></div><div style="display: flex; flex-direction: column; gap: 6px"><div style="display: flex; justify-content: space-between; gap: 12px; align-items: baseline"><span><strong style="font-weight: 600">홍*동</strong> <span style="font-size: 14px; color: #5B616B">대변</span></span><span style="font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap">{{ amtShow }}원</span></div><div style="height: 20px; transition: width .4s; width: {{ wTo }}; background: #0A5A9C; border-radius: 0 4px 4px 0"></div></div><div style="display: flex; flex-direction: column; gap: 6px"><div style="display: flex; justify-content: space-between; gap: 12px; align-items: baseline"><span><strong style="font-weight: 600">수수료 수익</strong> <span style="font-size: 14px; color: #5B616B">대변</span></span><span style="font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap">{{ feeShow }}원</span></div><div style="display: flex; justify-content: flex-end"><div style="height: 20px; transition: width .4s; width: {{ wFee }}; min-width: 4px; background: #0A5A9C"></div></div></div><svg aria-hidden="true" viewBox="0 0 1000 16" preserveAspectRatio="none" style="display: block; width: 100%; height: 16px; overflow: visible; "><path d="M0 0V16M20 0V8M40 0V8M60 0V8M80 0V8M100 0V16M120 0V8M140 0V8M160 0V8M180 0V8M200 0V16M220 0V8M240 0V8M260 0V8M280 0V8M300 0V16M320 0V8M340 0V8M360 0V8M380 0V8M400 0V16M420 0V8M440 0V8M460 0V8M480 0V8M500 0V16M520 0V8M540 0V8M560 0V8M580 0V8M600 0V16M620 0V8M640 0V8M660 0V8M680 0V8M700 0V16M720 0V8M740 0V8M760 0V8M780 0V8M800 0V16M820 0V8M840 0V8M860 0V8M880 0V8M900 0V16M920 0V8M940 0V8M960 0V8M980 0V8M1000 0V16" fill="none" stroke="#8A909B" stroke-width="1.5" vector-effect="non-scaling-stroke"></path></svg>
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px"><span style="font-size: 16px; font-weight: 500">차변 합계 − 대변 합계</span><span style="font-size: 32px; font-weight: 700; white-space: nowrap">0원</span></div>
+</aside>
+</div>
+</main>
+<footer style="margin-top: auto; border-top: 1px solid #D6E4EA"><p style="max-width: 1160px; box-sizing: border-box; margin: 0 auto; padding: 18px 24px; font-size: 14px; color: #5B616B">가상 머니를 쓰는 학습용 프로젝트입니다. 화면의 이름, 금액, 결과는 모두 예시 데이터입니다.</p></footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":930}}'>
+class Component extends DCLogic {
+  state = { step: 'form', to: '100000000027', amt: 50000, memo: '저녁값', tries: 1 };
+  renderVals() {
+    const { step, to, amt, memo, tries } = this.state;
+    const BAL = 150000, LEFT = 1950000, FEE = 500, max = Math.min(BAL - FEE, LEFT);
+    const f = (n) => n.toLocaleString('ko-KR');
+    const known = to === '100000000027', self = to === '100000000012';
+    const total = amt > 0 ? amt + FEE : 0;
+    let msg = `수수료 500원 별도, 최대 ${f(max)}원까지 보낼 수 있습니다`, err = false;
+    if (amt > LEFT) { msg = `오늘 남은 한도 ${f(LEFT)}원을 넘었습니다`; err = true; }
+    else if (amt > max) { msg = `잔액이 부족합니다. 최대 ${f(max)}원까지 보낼 수 있습니다`; err = true; }
+    const bad = err || amt <= 0 || !known;
+    const digits = (e, n) => e.target.value.replace(/[^0-9]/g, '').slice(0, n);
+    return {
+      isForm: step === 'form', isConfirm: step === 'confirm', isDone: step === 'done',
+      title: { form: '송금', confirm: '송금 확인', done: '송금 완료' }[step],
+      again: tries > 1, bounce: tries < 2 ? 'none' : tries % 2 ? 'backa' : 'backb',
+      steps: ['form', 'confirm', 'done'].map((k, i, a) => { const on = i <= a.indexOf(step); return { n: ['입력', '확인', '완료'][i], w: k === step ? 600 : 400, c: k === step ? '#121417' : '#5B616B', bg: on ? '#0A5A9C' : '#C9CDD6' }; }),
+      ledTitle: step === 'done' ? '원장에 기록됐습니다' : '원장에 이렇게 기록됩니다',
+      to, memo, memoText: memo || '없음', amtText: amt ? f(amt) : '',
+      amtShow: f(amt), feeShow: amt > 0 ? '500' : '0', total: f(total), after: f(BAL - total),
+      wTo: total ? (amt / total * 100) + '%' : '0%', wFee: total ? (FEE / total * 100) + '%' : '0%',
+      holder: known ? '받는 분: 홍*동' : self ? '보내는 계좌와 받는 계좌가 같습니다' : to.length < 12 ? '계좌번호 12자리를 입력하세요' : '계좌를 찾을 수 없습니다',
+      holderColor: known ? '#0A5A9C' : to.length < 12 ? '#5B616B' : '#B3261E',
+      msg, msgColor: err ? '#B3261E' : '#5B616B', bad, op: bad ? 0.45 : 1,
+      setTo: (e) => this.setState({ to: digits(e, 12) }),
+      setAmt: (e) => this.setState({ amt: Number(digits(e, 8)) }),
+      setMemo: (e) => this.setState({ memo: e.target.value }),
+      add1: () => this.setState({ amt: amt + 10000 }), add5: () => this.setState({ amt: amt + 50000 }),
+      addMax: () => this.setState({ amt: max }), clear: () => this.setState({ amt: 0 }),
+      next: (e) => { e.preventDefault(); if (!bad) this.setState({ step: 'confirm' }); },
+      back: () => this.setState({ step: 'form' }), send: () => this.setState({ step: 'done', tries: 1 }),
+      replay: () => this.setState({ tries: tries + 1 }),
+      reset: () => this.setState({ step: 'form', amt: 0, memo: '', tries: 1 }),
+      replayText: tries === 1 ? '응답을 못 받아 다시 요청해도 돈은 한 번만 나갑니다. 직접 눌러 확인해 보세요.' : `요청 ${tries}번, 실제 송금 1건. 처음 결과를 그대로 돌려받았고 잔액은 ${f(BAL - total)}원 그대로입니다.`
+    };
+  }
+}
+</script>
+</body>
+</html>

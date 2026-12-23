@@ -1,0 +1,84 @@
+# 한치 (hanchi)
+
+동시 요청과 장애에도 1원이 틀리지 않는 것을 목표로 하는 가상 머니 송금·정산 백엔드.
+
+> 가상 머니를 쓰는 학습용 프로젝트입니다. 실제 금융 서비스가 아닙니다.
+
+## 기술
+
+Java 21, Spring Boot 4.2, Spring Data JPA, Spring Security(JWT), Flyway, MySQL 8.4, Testcontainers
+
+화면: React 19, TypeScript, Vite, Tailwind CSS
+
+## 실행
+
+Docker와 JDK 21이 필요합니다.
+
+```bash
+cp .env.example .env      # 비밀번호, JWT_SECRET, 첫 관리자 계정을 채운다
+docker compose up -d --wait
+./gradlew bootRun
+```
+
+- Swagger UI: http://localhost:8080/swagger-ui.html
+  (`API_DOCS_PUBLIC=true`일 때만 열린다. 기본은 관리자만 `/v3/api-docs`를 읽을 수 있다)
+- 상태 확인: http://localhost:8080/actuator/health
+
+프록시나 터널 뒤에서 공개할 때는 `.env`의 `CLIENT_IP_HEADER`에 접속자 IP가 담긴 헤더 이름을 넣습니다. Cloudflare는 `CF-Connecting-IP`입니다.
+비워 두면 모든 접속자를 한 명으로 세어 로그인 횟수 제한에 함께 걸립니다.
+
+### 테스트 데이터
+
+`.env`의 `DEMO_PASSWORD`를 채우고 켜면 테스트 회원 12명(`demo01@example.com`~`demo12@example.com`)과 지난 60일의 충전·송금 약 330건을 한 번만 만듭니다.
+비밀번호는 모두 `DEMO_PASSWORD`이고, 거래는 `demo01`이 가장 많습니다. 실제 서비스 코드로 만들어 원장과 잔액이 맞습니다.
+원장은 지울 수 없으므로 되돌리려면 DB를 백업에서 복구해야 합니다.
+
+## 화면
+
+Node.js 22가 필요합니다. 백엔드를 먼저 켠 뒤 실행합니다.
+
+```bash
+cd frontend
+npm ci
+npm run dev      # http://localhost:5173
+```
+
+- 회원: 로그인·회원가입, 계좌 홈(충전, 1일 한도 변경), 송금, 거래 내역
+- 관리자: API 문서. `.env`의 `ADMIN_EMAIL` 계정으로 로그인하면 열리고, 화면에서 API를 바로 실행할 수 있다
+- `/api`와 `/v3` 요청은 개발 서버가 백엔드로 넘긴다. 주소가 다르면 `BACKEND_URL`로 바꾼다
+
+## 테스트
+
+```bash
+./gradlew test
+```
+
+Testcontainers가 MySQL을 직접 띄우므로 Docker만 켜져 있으면 됩니다.
+
+오래 걸리는 측정은 따로 실행합니다.
+
+```bash
+./gradlew loadTest        # 송금 10,000건 동시 실행
+./gradlew lockBenchmark   # 락 전략 3가지 비교
+```
+
+락 전략 비교의 방법과 결과는 [docs/performance/lock-strategy.md](docs/performance/lock-strategy.md)에 있습니다.
+
+화면은 `frontend`에서 `npm test`로 실행합니다.
+
+## 진행 상황
+
+| 주차 | 작업 | 상태 |
+| --- | --- | --- |
+| 1 | 프로젝트 구성, Flyway, CI, 회원·인증 | 구현 |
+| 2 | 계좌, 충전, 원장, 송금, 거래 내역 | 구현 |
+| 3 | 락 전략 비교, 멱등성, 동시성 테스트 | 락 전략 측정 남음 |
+| 4 | 배포, HTTPS, 모니터링, 1차 부하 측정 | 예정 |
+| 5 | Outbox, Kafka, 알림, 송금 취소 | 예정 |
+| 6 | 정산 배치, 대사, 재시작 | 예정 |
+| 7 | 병목 개선, 2차 부하 측정 | 예정 |
+
+화면은 로그인, 계좌 홈, 송금, 거래 내역, API 문서까지 만들었고, 알림(5주차)과 정산 대시보드(6주차)는 해당 API와 함께 만듭니다.
+기획서에서 달라진 점은 [docs/plan-changes.md](docs/plan-changes.md)에 있습니다.
+
+개발일지는 [docs/devlog](docs/devlog)에 있습니다.
