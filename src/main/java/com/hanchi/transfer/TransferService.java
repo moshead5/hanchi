@@ -5,6 +5,7 @@ import com.hanchi.account.AccountRepository;
 import com.hanchi.account.NameMasker;
 import com.hanchi.common.config.PolicyProperties;
 import com.hanchi.common.config.TimeConfig;
+import com.hanchi.common.db.AccountGate;
 import com.hanchi.common.db.LockRetry;
 import com.hanchi.common.error.BusinessException;
 import com.hanchi.common.error.ErrorCode;
@@ -30,6 +31,7 @@ public class TransferService {
     private final LedgerTransactionRepository transactionRepository;
     private final Ledger ledger;
     private final IdempotencyService idempotency;
+    private final AccountGate accountGate;
     private final LockRetry lockRetry;
     private final MemberService memberService;
     private final PolicyProperties policy;
@@ -37,12 +39,13 @@ public class TransferService {
 
     public TransferService(AccountRepository accountRepository,
             LedgerTransactionRepository transactionRepository, Ledger ledger,
-            IdempotencyService idempotency, LockRetry lockRetry, MemberService memberService, PolicyProperties policy,
-            Clock clock) {
+            IdempotencyService idempotency, AccountGate accountGate, LockRetry lockRetry, MemberService memberService,
+            PolicyProperties policy, Clock clock) {
         this.accountRepository = accountRepository;
         this.transactionRepository = transactionRepository;
         this.ledger = ledger;
         this.idempotency = idempotency;
+        this.accountGate = accountGate;
         this.lockRetry = lockRetry;
         this.memberService = memberService;
         this.policy = policy;
@@ -52,16 +55,19 @@ public class TransferService {
     public IdempotentResult<TransferResponse> transfer(
             Long memberId, String idempotencyKey, TransferRequest request) {
         IdempotentRequest idempotent = idempotency.request(memberId, idempotencyKey, OPERATION, request);
-        return idempotency.execute(idempotent, TransferResponse.class, () -> {
-            if (request.fromAccountNo().equals(request.toAccountNo())) {
-                throw new BusinessException(ErrorCode.SAME_ACCOUNT);
-            }
-            if (request.amount() > policy.maxTransferAmount()) {
-                throw new BusinessException(ErrorCode.INVALID_REQUEST,
-                        "한 번에 %,d원까지 보낼 수 있습니다.".formatted(policy.maxTransferAmount()));
-            }
-            return lockRetry.execute(() -> transferInTransaction(idempotent, request));
-        });
+        return accountGate.execute(request.fromAccountNo(), request.toAccountNo(),
+                () -> idempotency.execute(idempotent, TransferResponse.class, () -> process(idempotent, request)));
+    }
+
+    private IdempotentResult<TransferResponse> process(IdempotentRequest idempotent, TransferRequest request) {
+        if (request.fromAccountNo().equals(request.toAccountNo())) {
+            throw new BusinessException(ErrorCode.SAME_ACCOUNT);
+        }
+        if (request.amount() > policy.maxTransferAmount()) {
+            throw new BusinessException(ErrorCode.INVALID_REQUEST,
+                    "한 번에 %,d원까지 보낼 수 있습니다.".formatted(policy.maxTransferAmount()));
+        }
+        return lockRetry.execute(() -> transferInTransaction(idempotent, request));
     }
 
     private IdempotentResult<TransferResponse> transferInTransaction(
