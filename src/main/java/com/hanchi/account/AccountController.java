@@ -40,7 +40,7 @@ public class AccountController {
         this.entryService = entryService;
     }
 
-    @Operation(summary = "계좌 개설",
+    @Operation(summary = "계좌 만들기",
             description = "회원당 최대 3개. 잔액 0원, 1일 송금 한도 3,000,000원으로 시작한다.")
     @ApiErrors({ErrorCode.MEMBER_LOCKED, ErrorCode.ACCOUNT_LIMIT_EXCEEDED})
     @PostMapping
@@ -75,7 +75,7 @@ public class AccountController {
         return accountService.changeDailyLimit(memberId(jwt), accountNo, request);
     }
 
-    @Operation(summary = "거래 내역", description = "원장을 최신순으로 커서 조회한다.")
+    @Operation(summary = "거래 내역", description = "거래 장부를 최신순으로 나눠서 조회한다.")
     @ApiErrors({ErrorCode.INVALID_REQUEST, ErrorCode.ACCOUNT_NOT_FOUND})
     @GetMapping("/{accountNo}/entries")
     public EntryListResponse entries(@AuthenticationPrincipal Jwt jwt,
@@ -87,7 +87,7 @@ public class AccountController {
         return entryService.list(memberId(jwt), accountNo, cursor, size);
     }
 
-    @Operation(summary = "수취인 확인",
+    @Operation(summary = "받는 사람 확인",
             description = "송금 전에 받는 사람을 확인한다. 이름은 가리고, 회원당 분당 20회로 제한한다.")
     @ApiErrors({ErrorCode.ACCOUNT_NOT_FOUND, ErrorCode.TOO_MANY_REQUESTS})
     @GetMapping("/{accountNo}/holder")

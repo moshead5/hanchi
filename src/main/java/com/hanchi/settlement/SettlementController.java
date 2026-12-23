@@ -40,14 +40,14 @@ public class SettlementController {
     }
 
     @Operation(summary = "정산 수동 실행",
-            description = "백그라운드에서 실행하고 바로 응답한다. FAILED는 멈춘 곳부터 이어서, MISMATCH는 처음부터 다시 검증한다. "
+            description = "실행을 시작하고 끝나기 전에 바로 응답한다. FAILED는 멈춘 곳부터 이어서, MISMATCH는 처음부터 다시 검사한다. "
                     + "끝나면 밀린 다음 날짜도 이어서 정산한다. 정산은 매일 00:30에 자동으로 시작하므로 보통은 부를 일이 없다.")
     @ApiErrors({ErrorCode.INVALID_SETTLEMENT_DATE, ErrorCode.PREVIOUS_DAY_NOT_SETTLED,
             ErrorCode.SETTLEMENT_RUNNING, ErrorCode.SETTLEMENT_COMPLETED, ErrorCode.TEMPORARILY_BUSY})
     @PostMapping("/settlements/{date}/run")
     @ResponseStatus(HttpStatus.ACCEPTED)
     public RunSettlementResponse run(@AuthenticationPrincipal Jwt jwt,
-            @Parameter(description = "정산 기준일. 첫 거래가 있는 날부터 어제까지")
+            @Parameter(description = "정산 날짜. 첫 거래가 있는 날부터 어제까지")
             @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
         runner.request(adminId(jwt), date);
         return new RunSettlementResponse(date, SettlementStatus.RUNNING);
@@ -62,20 +62,20 @@ public class SettlementController {
         return service.list(from, to);
     }
 
-    @Operation(summary = "정산 상세", description = "그날의 합계, 마감 잔액, 불일치 목록을 조회한다.")
+    @Operation(summary = "정산 상세", description = "그날의 합계, 하루 끝 잔액, 안 맞는 기록 목록을 조회한다.")
     @ApiErrors({ErrorCode.INVALID_REQUEST, ErrorCode.SETTLEMENT_NOT_FOUND})
     @GetMapping("/settlements/{date}")
-    public SettlementDetailResponse get(@Parameter(description = "정산 기준일")
+    public SettlementDetailResponse get(@Parameter(description = "정산 날짜")
             @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
         return service.get(date);
     }
 
-    @Operation(summary = "불일치 조치 기록",
-            description = "원인과 조치 내용을 남긴다. 잔액은 바꾸지 않는다. 모두 조치한 뒤 그날 정산을 다시 실행해야 완료된다.")
+    @Operation(summary = "안 맞는 것 처리 기록",
+            description = "원인과 처리 내용을 남긴다. 잔액은 바꾸지 않는다. 모두 처리한 뒤 그날 정산을 다시 실행해야 완료된다.")
     @ApiErrors({ErrorCode.INVALID_REQUEST, ErrorCode.DIFF_NOT_FOUND, ErrorCode.DIFF_ALREADY_RESOLVED})
     @PatchMapping("/diffs/{id}")
     public ResolveDiffResponse resolve(@AuthenticationPrincipal Jwt jwt,
-            @Parameter(description = "불일치 ID") @PathVariable Long id,
+            @Parameter(description = "안 맞는 기록 ID") @PathVariable Long id,
             @Valid @RequestBody ResolveDiffRequest request) {
         return service.resolve(adminId(jwt), id, request.resolution());
     }
