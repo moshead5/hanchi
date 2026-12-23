@@ -68,7 +68,7 @@ public class SettlementRunner implements DisposableBean {
     }
 
     /** 전날 정산은 00:30에 시작된다. 그 뒤로도 계속 확인해, 실패한 정산은 10분 안에 이어서 실행한다. */
-    @Scheduled(cron = "0 */10 * * * *", zone = "Asia/Seoul")
+    @Scheduled(cron = "${hanchi.settlement.check-cron}", zone = "Asia/Seoul")
     @EventListener(ApplicationReadyEvent.class)
     void start() {
         if (auto) {

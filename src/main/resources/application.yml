@@ -12,6 +12,8 @@ spring:
       transaction-isolation: TRANSACTION_READ_COMMITTED
       # 기본값 50초를 기다리면 재시도까지 합쳐 응답이 너무 늦어진다.
       connection-init-sql: SET SESSION innodb_lock_wait_timeout = 3
+      # DB가 죽었거나 요청이 몰려 연결을 얻지 못하면, 기본값 30초를 기다리지 않고 503으로 거절한다.
+      connection-timeout: 5000
   jackson:
     deserialization:
       # 금액에 1.5를 보내면 1로 잘라 처리하지 않고 거절한다.
@@ -76,6 +78,8 @@ hanchi:
   settlement:
     # false면 정산을 자동으로 시작하지 않는다. 테스트에서만 끈다.
     auto: true
+    # 정산할 날이 있는지, 멈춘 정산이 있는지 확인하는 주기
+    check-cron: "0 */10 * * * *"
   rate-limit:
     # 프록시가 접속자 IP를 넣어 주는 헤더. 예: Cloudflare는 CF-Connecting-IP. 프록시가 없으면 비워 둔다.
     client-ip-header: ${CLIENT_IP_HEADER:}
