@@ -1,12 +1,17 @@
 package com.hanchi.member;
 
+import com.hanchi.common.config.OpenApiConfig;
 import com.hanchi.common.docs.ApiErrors;
 import com.hanchi.common.docs.ApiTags;
 import com.hanchi.common.error.ErrorCode;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -30,5 +35,12 @@ public class MemberController {
     @ResponseStatus(HttpStatus.CREATED)
     public SignUpResponse signUp(@Valid @RequestBody SignUpRequest request) {
         return memberService.signUp(request);
+    }
+
+    @Operation(summary = "내 정보", description = "로그인한 회원의 이름, 이메일, 권한을 조회한다.")
+    @SecurityRequirement(name = OpenApiConfig.BEARER)
+    @GetMapping("/me")
+    public MyInfoResponse me(@AuthenticationPrincipal Jwt jwt) {
+        return memberService.getMyInfo(Long.valueOf(jwt.getSubject()));
     }
 }

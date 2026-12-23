@@ -215,6 +215,23 @@ class AuthApiTest extends IntegrationTest {
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"));
     }
 
+    @Test
+    @DisplayName("내 정보는 로그인한 본인 것만 준다")
+    void myInfo() throws Exception {
+        String email = newEmail();
+        signUp(email, PASSWORD).andExpect(status().isCreated());
+        mvc.perform(get("/api/v1/members/me").header("Authorization", "Bearer " + login(email).access()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.memberId").isNumber())
+                .andExpect(jsonPath("$.email").value(email))
+                .andExpect(jsonPath("$.name").value("김한치"))
+                .andExpect(jsonPath("$.role").value("USER"))
+                .andExpect(jsonPath("$.passwordHash").doesNotExist());
+        mvc.perform(get("/api/v1/members/me"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+    }
+
     private record Tokens(String access, String refresh) {
     }
 
