@@ -82,21 +82,24 @@ function AccountHome({ account, accounts, select, onChange }: AccountHomeProps) 
     select(opened.accountNo)
   })
 
+  const done = (message: string) => {
+    setPanel(undefined)
+    setNotice({ message, before: data })
+    reload()
+    onChange()
+  }
+  const charge = useCharge(account.accountNo, done)
+
   if (!data) return <Page>{error ? <Alert onRetry={reload}>{error}</Alert> : <Loading />}</Page>
   const [detail, { entries }] = data
   const used = detail.dailyLimit - detail.remainingLimit
   const frozen = detail.status === 'FROZEN'
   const link = `?account=${account.accountNo}`
 
-  const toggle = (next: typeof panel) => {
+  const show = (next: typeof panel) => {
     setNotice(undefined)
-    setPanel(panel === next ? undefined : next)
-  }
-  const done = (message: string) => {
-    setPanel(undefined)
-    setNotice({ message, before: data })
-    reload()
-    onChange()
+    if (next === 'charge') charge.reset()
+    setPanel(next)
   }
 
   const outline = 'min-h-11 rounded-sm border border-white px-4 font-semibold text-white disabled:opacity-45'
@@ -124,20 +127,16 @@ function AccountHome({ account, accounts, select, onChange }: AccountHomeProps) 
                   </Link>
                   <button
                     type="button"
-                    aria-expanded={panel === 'charge'}
-                    onClick={() => toggle('charge')}
+                    aria-haspopup="dialog"
+                    onClick={() => show('charge')}
                     className={`${outline} min-h-13 min-w-32 text-[17px]`}
                   >
-                    충전
+                    {charge.uncertain ? '충전 확인' : '충전'}
                   </button>
                 </>
               )}
             </div>
           </div>
-
-          {panel === 'charge' && (
-            <ChargeForm accountNo={account.accountNo} onDone={done} onCancel={() => setPanel(undefined)} />
-          )}
 
           <div className="flex flex-col gap-2">
             <div className="flex flex-wrap justify-between gap-x-4 gap-y-1">
@@ -167,7 +166,7 @@ function AccountHome({ account, accounts, select, onChange }: AccountHomeProps) 
               <button
                 type="button"
                 aria-haspopup="dialog"
-                onClick={() => toggle('limit')}
+                onClick={() => show('limit')}
                 className={outline}
               >
                 한도 바꾸기
@@ -180,6 +179,11 @@ function AccountHome({ account, accounts, select, onChange }: AccountHomeProps) 
         </div>
       </Sea>
 
+      {panel === 'charge' && (
+        <Modal title="가상 머니 충전" onClose={() => setPanel(undefined)}>
+          <ChargeForm charge={charge} onCancel={() => setPanel(undefined)} />
+        </Modal>
+      )}
       {panel === 'limit' && (
         <Modal title="1일 송금 한도 바꾸기" onClose={() => setPanel(undefined)}>
           <LimitForm account={detail} onDone={done} onCancel={() => setPanel(undefined)} />
@@ -256,7 +260,6 @@ function AccountHome({ account, accounts, select, onChange }: AccountHomeProps) 
   )
 }
 
-const panelClass = 'rise flex flex-col gap-3 bg-white px-[clamp(16px,2vw,24px)] py-5 text-ink'
 const money = (n: number) => (n ? n.toLocaleString('ko-KR') : '')
 
 interface AmountInputProps {
@@ -306,14 +309,15 @@ function AmountInput({ id, label, hint, error, amount, onChange, picks }: Amount
   )
 }
 
-function ChargeForm({ accountNo, onDone, onCancel }: { accountNo: string; onDone: (m: string) => void; onCancel: () => void }) {
+/** 창을 닫아도 결과를 모르는 충전이 이어지도록 상태를 창 밖에 둔다. 새 키로 다시 보내면 두 번 충전될 수 있다. */
+function useCharge(accountNo: string, onDone: (message: string) => void) {
   const [amount, setAmount] = useState(0)
   const [key, setKey] = useState(() => crypto.randomUUID())
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<ApiError>()
-  // 결과를 모르는 동안에는 금액을 바꾸지 못하게 해, 같은 키로만 다시 보낸다.
   const uncertain = failure?.uncertain ?? false
 
+  // 결과를 모르는 동안에는 금액을 바꾸지 못하게 해, 같은 키로만 다시 보낸다.
   const change = (next: number) => {
     if (uncertain || busy) return
     setAmount(next)
@@ -324,20 +328,27 @@ function ChargeForm({ accountNo, onDone, onCancel }: { accountNo: string; onDone
   async function submit(event: FormEvent) {
     event.preventDefault()
     setBusy(true)
-    setFailure(undefined)
     try {
       await api('/api/v1/charges', { method: 'POST', body: { accountNo, amount }, headers: { 'Idempotency-Key': key } })
+      setAmount(0)
+      setKey(crypto.randomUUID())
+      setFailure(undefined)
       onDone(`${won(amount)}을 충전했습니다`)
     } catch (e) {
       setFailure(e as ApiError)
-      setBusy(false)
       if (!(e as ApiError).uncertain) setKey(crypto.randomUUID())
     }
+    setBusy(false)
   }
 
+  return { amount, busy, failure, uncertain, change, submit, reset: () => change(0) }
+}
+
+function ChargeForm({ charge, onCancel }: { charge: ReturnType<typeof useCharge>; onCancel: () => void }) {
+  const { amount, busy, failure, uncertain, change, submit } = charge
   const over = amount > MAX_CHARGE
   return (
-    <form onSubmit={submit} className={panelClass}>
+    <form onSubmit={submit} className="flex flex-col gap-4">
       <AmountInput
         id="charge"
         label="충전할 금액"
@@ -347,7 +358,7 @@ function ChargeForm({ accountNo, onDone, onCancel }: { accountNo: string; onDone
         hint={over ? `한 번에 ${won(MAX_CHARGE)}까지 충전할 수 있습니다.` : `한 번에 최대 ${won(MAX_CHARGE)}. 실제 결제는 일어나지 않습니다.`}
         picks={[10_000, 100_000, 1_000_000].map((n) => [`+${shortWon(n)}`, () => change(amount + n)])}
       />
-      {failure && (
+      {failure && !busy && (
         <Alert>{uncertain ? '충전 결과를 확인하지 못했습니다. 다시 눌러도 한 번만 충전됩니다.' : failure.message}</Alert>
       )}
       <FormButtons submit={busy ? '충전하는 중' : uncertain ? '다시 확인' : '충전하기'} disabled={busy || !amount || over} onCancel={onCancel} />
