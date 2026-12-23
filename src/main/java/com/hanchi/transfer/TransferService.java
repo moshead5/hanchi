@@ -14,8 +14,6 @@ import com.hanchi.common.idempotency.IdempotentResult;
 import com.hanchi.ledger.Ledger;
 import com.hanchi.ledger.LedgerTransaction;
 import com.hanchi.ledger.LedgerTransactionRepository;
-import com.hanchi.member.Member;
-import com.hanchi.member.MemberRepository;
 import com.hanchi.member.MemberService;
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -29,7 +27,6 @@ public class TransferService {
     private static final String OPERATION = "POST /api/v1/transfers";
 
     private final AccountRepository accountRepository;
-    private final MemberRepository memberRepository;
     private final LedgerTransactionRepository transactionRepository;
     private final Ledger ledger;
     private final IdempotencyService idempotency;
@@ -38,12 +35,11 @@ public class TransferService {
     private final PolicyProperties policy;
     private final Clock clock;
 
-    public TransferService(AccountRepository accountRepository, MemberRepository memberRepository,
+    public TransferService(AccountRepository accountRepository,
             LedgerTransactionRepository transactionRepository, Ledger ledger,
             IdempotencyService idempotency, LockRetry lockRetry, MemberService memberService, PolicyProperties policy,
             Clock clock) {
         this.accountRepository = accountRepository;
-        this.memberRepository = memberRepository;
         this.transactionRepository = transactionRepository;
         this.ledger = ledger;
         this.idempotency = idempotency;
@@ -123,9 +119,7 @@ public class TransferService {
             throw new BusinessException(ErrorCode.TRANSACTION_NOT_FOUND);
         }
 
-        Long counterpartyId = sent ? toMemberId : fromMemberId;
-        String counterpartyName = counterpartyId == null ? null
-                : memberRepository.findById(counterpartyId).map(Member::getName).map(NameMasker::mask).orElse(null);
+        String counterpartyName = NameMasker.mask(sent ? transaction.getToName() : transaction.getFromName());
         return new TransactionResponse(transaction.getTxNo(), transaction.getType(), transaction.getAmount(),
                 sent ? transaction.getFee() : 0, sent ? TransferDirection.OUT : TransferDirection.IN,
                 counterpartyName, transactionRepository.existsByOriginalTxId(transaction.getId()),

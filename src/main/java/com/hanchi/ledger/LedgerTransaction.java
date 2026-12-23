@@ -37,6 +37,14 @@ public class LedgerTransaction {
     @Column(nullable = false)
     private Long toAccountId;
 
+    /** 거래 당시 이름. 시스템 계좌는 null */
+    @Column(length = 50)
+    private String fromName;
+
+    /** 거래 당시 이름. 시스템 계좌는 null */
+    @Column(length = 50)
+    private String toName;
+
     @Column(nullable = false)
     private long amount;
 
@@ -57,12 +65,14 @@ public class LedgerTransaction {
     protected LedgerTransaction() {
     }
 
-    LedgerTransaction(String txNo, TransactionType type, Long fromAccountId, Long toAccountId,
-            long amount, String memo, LocalDateTime now) {
+    LedgerTransaction(String txNo, TransactionType type, Long fromAccountId, String fromName,
+            Long toAccountId, String toName, long amount, String memo, LocalDateTime now) {
         this.txNo = txNo;
         this.type = type;
         this.fromAccountId = fromAccountId;
+        this.fromName = fromName;
         this.toAccountId = toAccountId;
+        this.toName = toName;
         this.amount = amount;
         this.fee = 0;
         this.memo = memo;
@@ -88,6 +98,14 @@ public class LedgerTransaction {
 
     public Long getToAccountId() {
         return toAccountId;
+    }
+
+    public String getFromName() {
+        return fromName;
+    }
+
+    public String getToName() {
+        return toName;
     }
 
     public long getAmount() {

@@ -4,6 +4,7 @@ import com.hanchi.account.Account;
 import com.hanchi.account.AccountRepository;
 import com.hanchi.account.AccountType;
 import com.hanchi.common.config.TimeConfig;
+import com.hanchi.member.MemberRepository;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.springframework.stereotype.Component;
@@ -19,12 +20,14 @@ import org.springframework.transaction.annotation.Transactional;
 public class Ledger {
 
     private final AccountRepository accountRepository;
+    private final MemberRepository memberRepository;
     private final LedgerTransactionRepository transactionRepository;
     private final LedgerEntryRepository entryRepository;
 
-    Ledger(AccountRepository accountRepository, LedgerTransactionRepository transactionRepository,
-            LedgerEntryRepository entryRepository) {
+    Ledger(AccountRepository accountRepository, MemberRepository memberRepository,
+            LedgerTransactionRepository transactionRepository, LedgerEntryRepository entryRepository) {
         this.accountRepository = accountRepository;
+        this.memberRepository = memberRepository;
         this.transactionRepository = transactionRepository;
         this.entryRepository = entryRepository;
     }
@@ -33,7 +36,8 @@ public class Ledger {
     public LedgerTransaction charge(Account account, long amount, LocalDateTime now) {
         Long cashId = accountRepository.findIdByType(AccountType.SYSTEM_CASH);
         LedgerTransaction transaction = transactionRepository.save(new LedgerTransaction(
-                txNo(now), TransactionType.CHARGE, cashId, account.getId(), amount, null, now));
+                txNo(now), TransactionType.CHARGE, cashId, null, account.getId(), nameOf(account),
+                amount, null, now));
 
         account.deposit(amount);
         entryRepository.saveAll(List.of(
@@ -45,7 +49,8 @@ public class Ledger {
     /** 보내는 회원 차변, 받는 회원 대변 */
     public LedgerTransaction transfer(Account from, Account to, long amount, String memo, LocalDateTime now) {
         LedgerTransaction transaction = transactionRepository.save(new LedgerTransaction(
-                txNo(now), TransactionType.TRANSFER, from.getId(), to.getId(), amount, memo, now));
+                txNo(now), TransactionType.TRANSFER, from.getId(), nameOf(from), to.getId(), nameOf(to),
+                amount, memo, now));
 
         from.withdraw(amount);
         to.deposit(amount);
@@ -53,6 +58,10 @@ public class Ledger {
                 new LedgerEntry(transaction, from.getId(), EntrySide.DEBIT, amount, from.getBalance()),
                 new LedgerEntry(transaction, to.getId(), EntrySide.CREDIT, amount, to.getBalance())));
         return transaction;
+    }
+
+    private String nameOf(Account account) {
+        return memberRepository.findName(account.getMemberId()).orElseThrow();
     }
 
     private static String txNo(LocalDateTime now) {

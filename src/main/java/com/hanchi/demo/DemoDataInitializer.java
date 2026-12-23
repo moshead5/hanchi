@@ -85,7 +85,7 @@ class DemoDataInitializer implements ApplicationRunner {
                 transactionRepository, lockRetry, policy, demoClock);
         this.chargeService = new ChargeService(
                 accountRepository, ledger, idempotency, lockRetry, memberService, policy, demoClock);
-        this.transferService = new TransferService(accountRepository, memberRepository, transactionRepository,
+        this.transferService = new TransferService(accountRepository, transactionRepository,
                 ledger, idempotency, lockRetry, memberService, policy, demoClock);
         this.transaction = new TransactionTemplate(transactionManager);
         this.policy = policy;

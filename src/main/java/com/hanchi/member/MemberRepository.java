@@ -20,5 +20,8 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
     @Query("select m.status from Member m where m.id = :id")
     Optional<MemberStatus> findStatus(Long id);
 
+    @Query("select m.name from Member m where m.id = :id")
+    Optional<String> findName(Long id);
+
     Optional<Member> findByEmail(String email);
 }

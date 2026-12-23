@@ -30,7 +30,7 @@ public record EntryResponse(
         @Schema(description = "메모. 없으면 null", example = "점심값")
         String memo,
 
-        @Schema(description = "가린 상대방 이름. 충전은 null", example = "홍*동")
+        @Schema(description = "거래 당시 상대방 이름. 가운데를 가린다. 충전은 null", example = "홍*동")
         String counterpartyName,
 
         @Schema(description = "취소된 거래인지 여부", example = "false")
