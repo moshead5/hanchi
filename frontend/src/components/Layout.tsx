@@ -11,6 +11,7 @@ const MENU = {
   ],
   ADMIN: [
     ['/admin/members', '회원 관리'],
+    ['/admin/settlements', '정산·대조'],
     ['/admin/audit-logs', '감사 로그'],
     ['/admin/api-docs', 'API 문서'],
   ],
@@ -35,19 +36,19 @@ function MyName({ email }: { email: string }) {
 
 export default function Layout({ session }: { session: Session }) {
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div className="group flex min-h-dvh flex-col lg:has-data-split:h-dvh">
       <header className="border-b border-line">
         <div className="mx-auto flex max-w-290 flex-wrap items-center gap-x-7 gap-y-1 px-6 py-2">
           <NavLink to="/" aria-label="한치 첫 화면" className="inline-flex min-h-11 items-center text-sea">
             <Logo />
           </NavLink>
-          <nav aria-label="주 메뉴" className="flex grow flex-wrap max-sm:order-last max-sm:-ml-3.5 max-sm:w-full">
+          <nav aria-label="주 메뉴" className="flex grow flex-wrap max-sm:order-last max-sm:-ml-2 max-sm:w-full">
             {MENU[session.role].map(([to, name]) => (
               <NavLink
                 key={to}
                 to={to}
                 end
-                className="inline-flex min-h-11 items-center px-3.5 font-medium text-mute aria-[current=page]:font-semibold aria-[current=page]:text-ink aria-[current=page]:shadow-[inset_0_-3px_0_var(--color-sea)]"
+                className="inline-flex min-h-11 items-center px-3.5 font-medium max-sm:px-2 text-mute aria-[current=page]:font-semibold aria-[current=page]:text-ink aria-[current=page]:shadow-[inset_0_-3px_0_var(--color-sea)]"
               >
                 {name}
               </NavLink>
@@ -62,7 +63,7 @@ export default function Layout({ session }: { session: Session }) {
         </div>
       </header>
       <Outlet />
-      <footer className="mt-auto border-t border-line">
+      <footer className="mt-auto border-t border-line lg:group-has-data-split:hidden">
         <p className="mx-auto max-w-290 px-6 py-4.5 text-sm text-mute">
           가상 머니를 쓰는 학습용 프로젝트입니다. 실제 돈은 오가지 않습니다.
         </p>

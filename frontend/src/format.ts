@@ -18,6 +18,11 @@ const timeFormat = seoul({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' 
 const fullDayFormat = seoul({ year: 'numeric', month: 'long', day: 'numeric' })
 export const fullDay = (iso: string) => fullDayFormat.format(new Date(iso))
 export const day = (iso: string) => dateFormat.format(new Date(iso))
+const weekdayFormat = seoul({ month: 'long', day: 'numeric', weekday: 'short' })
+export const weekday = (iso: string) => weekdayFormat.format(new Date(iso))
+/** 며칠 전의 한국 날짜. 2026-12-23 꼴이다. */
+export const isoDay = (daysAgo: number) =>
+  new Date(Date.now() + (9 - daysAgo * 24) * 3_600_000).toISOString().slice(0, 10)
 export const time = (iso: string) => timeFormat.format(new Date(iso))
 
 export function describe(entry: Entry) {
