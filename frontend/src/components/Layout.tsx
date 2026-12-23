@@ -9,7 +9,11 @@ const MENU = {
     ['/transfer', '송금'],
     ['/history', '거래 내역'],
   ],
-  ADMIN: [['/admin/api-docs', 'API 문서']],
+  ADMIN: [
+    ['/admin/members', '회원 관리'],
+    ['/admin/audit-logs', '감사 로그'],
+    ['/admin/api-docs', 'API 문서'],
+  ],
 } as const
 
 export function Logo() {
@@ -37,7 +41,7 @@ export default function Layout({ session }: { session: Session }) {
           <NavLink to="/" aria-label="한치 첫 화면" className="inline-flex min-h-11 items-center text-sea">
             <Logo />
           </NavLink>
-          <nav aria-label="주 메뉴" className="flex grow flex-wrap">
+          <nav aria-label="주 메뉴" className="flex grow flex-wrap max-sm:order-last max-sm:-ml-3.5 max-sm:w-full">
             {MENU[session.role].map(([to, name]) => (
               <NavLink
                 key={to}
@@ -49,7 +53,7 @@ export default function Layout({ session }: { session: Session }) {
               </NavLink>
             ))}
           </nav>
-          <div className="flex min-w-0 items-center gap-4 text-[15px]">
+          <div className="flex min-w-0 items-center gap-4 text-[15px] max-sm:ml-auto">
             <span className="truncate font-semibold">{session.role === 'ADMIN' ? '관리자' : <MyName email={session.email} />}</span>
             <button type="button" onClick={() => void logout()} className="min-h-11 shrink-0 text-mute">
               로그아웃

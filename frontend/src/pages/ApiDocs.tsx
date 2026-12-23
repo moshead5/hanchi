@@ -2,7 +2,8 @@ import { type FormEvent, useRef, useState } from 'react'
 import { api, authorized, publicApi, rawRequest } from '../api/client'
 import { buildRequest, type Endpoint, type OpenApi, parse, type Permission } from '../api/openapi'
 import type { Account, Tokens } from '../api/types'
-import Sea from '../components/Sea'
+import AdminTitle from '../components/AdminTitle'
+import { ListPanel, reveal, splitDetail, splitItem, splitMain } from '../components/Split'
 import { Alert, Field, input, Loading, primary, secondary } from '../components/ui'
 import { time } from '../format'
 import { useLoad } from '../useLoad'
@@ -41,68 +42,59 @@ export default function ApiDocs() {
 
   function pick(id: string) {
     setPicked(id)
-    // 상세가 위로 지나갔거나, 좁은 화면이라 목록 아래에 있으면 고른 API가 보이게 옮긴다.
-    const top = detail.current?.getBoundingClientRect().top ?? 0
-    if (top < 0 || window.matchMedia('(max-width: 1023px)').matches) detail.current?.scrollIntoView({ block: 'start' })
+    reveal(detail.current)
   }
 
   return (
     <>
-      <Sea waves={56}>
-        <div className="relative mx-auto flex max-w-290 flex-wrap items-end justify-between gap-x-8 gap-y-5 px-6 pt-7.5 pb-11">
-          <div className="min-w-0 flex-[1_1_420px]">
-            <h1 className="text-[34px] leading-tight font-bold">API 문서</h1>
-            <p className="mt-2 text-foam">서버 코드에서 자동으로 만든 문서입니다. API를 고치고 서버를 다시 켜면 여기도 바뀝니다.</p>
-          </div>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5">
-            {data && <span role="status" className="text-[15px]">{time(data.at)}에 불러옴</span>}
-            <button type="button" onClick={reload} className={secondary}>
-              다시 불러오기
-            </button>
-          </div>
+      <AdminTitle title="API 문서" about="서버 코드에서 자동으로 만든 문서입니다. API를 고치고 서버를 다시 켜면 여기도 바뀝니다.">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5">
+          {data && <span role="status" className="text-[15px]">{time(data.at)}에 불러옴</span>}
+          <button type="button" onClick={reload} className={secondary}>
+            다시 불러오기
+          </button>
         </div>
-      </Sea>
-      <main className="mx-auto grid w-full max-w-290 grow grid-rows-[auto_1fr] gap-x-10 px-6 lg:grid-cols-[364px_minmax(0,1fr)]">
+      </AdminTitle>
+      <main className={splitMain}>
         {error && <div className="pt-8 lg:col-span-2"><Alert onRetry={reload}>{error}</Alert></div>}
         {!data && !error && <Loading />}
         {data && (
-          // 목록은 화면 왼쪽 끝까지 바탕을 깔아, 흰 바탕인 상세·실행 영역과 나눈다.
-          <div className="relative min-w-0 bg-mist max-lg:-mx-6 max-lg:px-6 lg:row-span-2 lg:pr-3 lg:before:absolute lg:before:inset-y-0 lg:before:right-full lg:before:w-screen lg:before:bg-mist">
-            <div className="flex flex-col pt-8 max-lg:pb-8 lg:sticky lg:top-0 lg:h-dvh">
-              <div className="lg:pr-3">
+          <ListPanel
+            label="API 목록"
+            top={
+              <>
                 <Field id="q" type="search" label="이름이나 경로로 찾기" placeholder="예: 송금, /transfers" value={query} onChange={(e) => setQuery(e.target.value)} />
                 <p role="status" className="mt-2 mb-3.5 text-sm text-mute">
                   {found.length ? `${word ? '찾은 API' : 'API'} ${found.length}개` : '맞는 API가 없습니다. 다른 이름으로 찾아보세요.'}
                 </p>
-              </div>
-              <nav aria-label="API 목록" className="min-h-0 overflow-y-auto lg:pr-3 lg:pb-3 lg:[scrollbar-width:thin] max-lg:max-h-80 max-lg:border-b max-lg:border-reef">
-                {groups.map((group) => (
-                  <section key={group} className="mb-5.5">
-                    <h2 className="border-t-2 border-ink pt-3 pb-2 font-semibold">{group}</h2>
-                    <ul>
-                      {found.filter((e) => e.group === group).map((e) => (
-                        <li key={e.id} className="border-t border-reef">
-                          <button
-                            type="button"
-                            aria-current={e === selected}
-                            onClick={() => pick(e.id)}
-                            className="grid min-h-13.5 w-full grid-cols-[54px_minmax(0,1fr)] items-baseline gap-x-2 px-2.5 py-1.5 text-left -outline-offset-3 hover:bg-white/60 aria-[current=true]:bg-sea aria-[current=true]:text-white"
-                          >
-                            <span className={`text-[13px] font-bold ${e === selected ? '' : (METHOD_COLOR[e.method] ?? '')}`}>{e.method}</span>
-                            <span className="font-medium">{e.name}</span>
-                            <span className={`col-start-2 text-[13px] leading-snug wrap-anywhere ${e === selected ? 'text-foam' : 'text-mute'}`}>{e.path.replace('/api/v1', '')}</span>
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  </section>
-                ))}
-              </nav>
-            </div>
-          </div>
+              </>
+            }
+          >
+            {groups.map((group) => (
+              <section key={group} className="mb-5.5">
+                <h2 className="border-t-2 border-ink pt-3 pb-2 font-semibold">{group}</h2>
+                <ul>
+                  {found.filter((e) => e.group === group).map((e) => (
+                    <li key={e.id} className="border-t border-reef">
+                      <button
+                        type="button"
+                        aria-current={e === selected}
+                        onClick={() => pick(e.id)}
+                        className={`${splitItem} grid grid-cols-[54px_minmax(0,1fr)] items-baseline gap-x-2`}
+                      >
+                        <span className={`text-[13px] font-bold ${e === selected ? '' : (METHOD_COLOR[e.method] ?? '')}`}>{e.method}</span>
+                        <span className="font-medium">{e.name}</span>
+                        <span className={`col-start-2 text-[13px] leading-snug wrap-anywhere ${e === selected ? 'text-foam' : 'text-mute'}`}>{e.path.replace('/api/v1', '')}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </ListPanel>
         )}
         {selected && (
-          <article ref={detail} aria-label="API 상세" className="flex min-w-0 flex-col gap-8 pt-8 pb-14">
+          <article ref={detail} aria-label="API 상세" className={splitDetail}>
             <div className="border-t-2 border-ink pt-4.5">
               <h2 className="text-[28px] leading-snug font-bold">{selected.name}</h2>
               <p className="mt-2 font-mono text-[17px] wrap-anywhere">

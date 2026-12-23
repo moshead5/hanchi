@@ -1,11 +1,10 @@
-import { useEffect, useState } from 'react'
-import { api } from '../api/client'
+import { useState } from 'react'
 import type { Entry, EntryPage } from '../api/types'
 import AccountSelect from '../components/AccountSelect'
 import { Alert, Loading, Rows, secondary } from '../components/ui'
 import { day, describe, time, won } from '../format'
 import { useAccounts } from '../useAccounts'
-import { useLoad } from '../useLoad'
+import { usePages } from '../usePages'
 
 export default function History() {
   const { accounts, error, reload, selected, select } = useAccounts()
@@ -26,31 +25,13 @@ export default function History() {
 }
 
 function Entries({ accountNo }: { accountNo: string }) {
-  const path = `/api/v1/accounts/${accountNo}/entries?size=20`
-  const first = useLoad(() => api<EntryPage>(path), [path])
-  const [older, setOlder] = useState<EntryPage[]>([])
-  const [more, setMore] = useState({ busy: false, error: '' })
+  const { pages, error, reload, hasNext, loadMore, more } = usePages<EntryPage>(`/api/v1/accounts/${accountNo}/entries?size=20`)
   const [picked, setPicked] = useState<number>()
 
-  useEffect(() => setOlder([]), [first.data])
-
-  if (!first.data) return first.error ? <Alert onRetry={first.reload}>{first.error}</Alert> : <Loading />
-  const pages = [first.data, ...older]
+  if (!pages) return error ? <Alert onRetry={reload}>{error}</Alert> : <Loading />
   const entries = pages.flatMap((p) => p.entries)
-  const last = pages.at(-1)!
   const selected = entries.find((e) => e.entryId === picked) ?? entries[0]
   if (!selected) return <p className="border-t-2 border-ink py-6 text-mute">아직 거래가 없습니다.</p>
-
-  async function loadMore() {
-    setMore({ busy: true, error: '' })
-    try {
-      const page = await api<EntryPage>(`${path}&cursor=${last.nextCursor}`)
-      setOlder((old) => [...old, page])
-      setMore({ busy: false, error: '' })
-    } catch (e) {
-      setMore({ busy: false, error: (e as Error).message })
-    }
-  }
 
   const head = 'border-b border-[#b9bdc6] px-2 py-2.5 text-sm font-medium whitespace-nowrap text-mute'
   return (
@@ -96,7 +77,7 @@ function Entries({ accountNo }: { accountNo: string }) {
           </tbody>
         </table>
         {more.error && <div className="pt-4"><Alert>{more.error}</Alert></div>}
-        {last.hasNext && (
+        {hasNext && (
           <button type="button" onClick={loadMore} disabled={more.busy} className={`${secondary} mt-4 w-full`}>
             {more.busy ? '불러오는 중' : '이전 거래 더 보기'}
           </button>

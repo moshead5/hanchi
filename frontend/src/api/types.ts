@@ -58,3 +58,47 @@ export interface Tokens {
   refreshToken: string
   expiresIn: number
 }
+
+export type MemberStatus = 'ACTIVE' | 'LOCKED'
+
+interface MemberBase {
+  memberId: number
+  email: string
+  name: string
+  role: 'USER' | 'ADMIN'
+  status: MemberStatus
+  createdAt: string
+}
+
+export interface MemberSummary extends MemberBase {
+  accountCount: number
+  totalBalance: number
+}
+
+export interface MemberDetail extends MemberBase {
+  accounts: Account[]
+}
+
+export interface MemberPage {
+  members: MemberSummary[]
+  nextCursor: number | null
+  hasNext: boolean
+}
+
+export interface AuditLog {
+  logId: number
+  action: 'MEMBER_LOCK' | 'MEMBER_UNLOCK' | 'ACCOUNT_FREEZE' | 'ACCOUNT_UNFREEZE'
+  adminId: number
+  adminName: string
+  memberId: number
+  memberName: string
+  accountNo: string | null
+  reason: string
+  createdAt: string
+}
+
+export interface AuditPage {
+  logs: AuditLog[]
+  nextCursor: number | null
+  hasNext: boolean
+}
