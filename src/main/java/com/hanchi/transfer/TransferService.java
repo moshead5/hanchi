@@ -8,6 +8,9 @@ import com.hanchi.common.config.TimeConfig;
 import com.hanchi.common.db.LockRetry;
 import com.hanchi.common.error.BusinessException;
 import com.hanchi.common.error.ErrorCode;
+import com.hanchi.common.idempotency.IdempotencyService;
+import com.hanchi.common.idempotency.IdempotentRequest;
+import com.hanchi.common.idempotency.IdempotentResult;
 import com.hanchi.ledger.Ledger;
 import com.hanchi.ledger.LedgerTransaction;
 import com.hanchi.ledger.LedgerTransactionRepository;
@@ -15,45 +18,55 @@ import com.hanchi.member.Member;
 import com.hanchi.member.MemberRepository;
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class TransferService {
 
+    private static final String OPERATION = "POST /api/v1/transfers";
+
     private final AccountRepository accountRepository;
     private final MemberRepository memberRepository;
     private final LedgerTransactionRepository transactionRepository;
     private final Ledger ledger;
+    private final IdempotencyService idempotency;
     private final LockRetry lockRetry;
     private final PolicyProperties policy;
     private final Clock clock;
 
     public TransferService(AccountRepository accountRepository, MemberRepository memberRepository,
-            LedgerTransactionRepository transactionRepository, Ledger ledger, LockRetry lockRetry,
-            PolicyProperties policy, Clock clock) {
+            LedgerTransactionRepository transactionRepository, Ledger ledger,
+            IdempotencyService idempotency, LockRetry lockRetry, PolicyProperties policy, Clock clock) {
         this.accountRepository = accountRepository;
         this.memberRepository = memberRepository;
         this.transactionRepository = transactionRepository;
         this.ledger = ledger;
+        this.idempotency = idempotency;
         this.lockRetry = lockRetry;
         this.policy = policy;
         this.clock = clock;
     }
 
-    public TransferResponse transfer(Long memberId, TransferRequest request) {
-        if (request.fromAccountNo().equals(request.toAccountNo())) {
-            throw new BusinessException(ErrorCode.SAME_ACCOUNT);
-        }
-        if (request.amount() > policy.maxTransferAmount()) {
-            throw new BusinessException(ErrorCode.INVALID_REQUEST,
-                    "한 번에 %,d원까지 보낼 수 있습니다.".formatted(policy.maxTransferAmount()));
-        }
-        return lockRetry.execute(() -> transferInTransaction(memberId, request));
+    public IdempotentResult<TransferResponse> transfer(
+            Long memberId, String idempotencyKey, TransferRequest request) {
+        IdempotentRequest idempotent = idempotency.request(memberId, idempotencyKey, OPERATION, request);
+        return idempotency.execute(idempotent, TransferResponse.class, () -> {
+            if (request.fromAccountNo().equals(request.toAccountNo())) {
+                throw new BusinessException(ErrorCode.SAME_ACCOUNT);
+            }
+            if (request.amount() > policy.maxTransferAmount()) {
+                throw new BusinessException(ErrorCode.INVALID_REQUEST,
+                        "한 번에 %,d원까지 보낼 수 있습니다.".formatted(policy.maxTransferAmount()));
+            }
+            return lockRetry.execute(() -> transferInTransaction(idempotent, request));
+        });
     }
 
-    private TransferResponse transferInTransaction(Long memberId, TransferRequest request) {
-        Long fromId = accountRepository.findOwnedId(request.fromAccountNo(), memberId)
+    private IdempotentResult<TransferResponse> transferInTransaction(
+            IdempotentRequest idempotent, TransferRequest request) {
+        Long fromId = accountRepository.findOwnedId(request.fromAccountNo(), idempotent.memberId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.ACCOUNT_NOT_FOUND));
         Long toId = accountRepository.findUserAccountId(request.toAccountNo())
                 .orElseThrow(() -> new BusinessException(ErrorCode.ACCOUNT_NOT_FOUND));
@@ -63,6 +76,12 @@ public class TransferService {
         Account higher = lock(Math.max(fromId, toId));
         Account from = lower.getId().equals(fromId) ? lower : higher;
         Account to = from == lower ? higher : lower;
+
+        Optional<IdempotentResult<TransferResponse>> replay =
+                idempotency.findReplay(idempotent, TransferResponse.class);
+        if (replay.isPresent()) {
+            return replay.get();
+        }
 
         // 자정 전후로 락을 기다린 거래의 원장 순서와 기준일이 뒤바뀌지 않도록 락을 얻은 뒤 시각을 정한다.
         LocalDateTime now = TimeConfig.now(clock);
@@ -78,7 +97,9 @@ public class TransferService {
         }
 
         LedgerTransaction transaction = ledger.transfer(from, to, request.amount(), fee, request.memo(), now);
-        return TransferResponse.of(transaction, from.getBalance());
+        TransferResponse response = TransferResponse.of(transaction, from.getBalance());
+        idempotency.save(idempotent, transaction.getId(), response);
+        return IdempotentResult.created(response);
     }
 
     private Account lock(Long accountId) {

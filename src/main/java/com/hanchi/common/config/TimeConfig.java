@@ -7,12 +7,14 @@ import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.scheduling.annotation.EnableScheduling;
 
 /**
  * 시각은 KST로 저장하고 기준일도 KST 자정으로 나눈다.
  * 서버 시간대에 기대지 않도록 현재 시각은 항상 이 Clock으로 구한다.
  */
 @Configuration
+@EnableScheduling
 public class TimeConfig {
 
     public static final ZoneId KST = ZoneId.of("Asia/Seoul");

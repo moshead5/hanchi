@@ -31,7 +31,9 @@ class TransferConcurrencyTest extends MoneyTest {
             tasks.add(() -> transfer(b, a, 1_000));
         }
 
+        long deadlocksBefore = deadlocks();
         assertThat(runConcurrently(tasks)).isEmpty();
+        assertThat(deadlocks()).isEqualTo(deadlocksBefore);
         assertThat(balance(a)).isEqualTo(1_000_000 - 200 * FEE);
         assertThat(balance(b)).isEqualTo(1_000_000 - 200 * FEE);
         assertLedgerConsistent();

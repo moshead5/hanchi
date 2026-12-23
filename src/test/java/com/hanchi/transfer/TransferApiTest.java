@@ -143,8 +143,8 @@ class TransferApiTest extends MoneyTest {
     void getTransaction() throws Exception {
         User from = user("김한치", 100_000);
         User to = user("홍길동", 0);
-        String txNo = transferService.transfer(from.id(),
-                new TransferRequest(from.accountNo(), to.accountNo(), 1_000L, "점심값")).txNo();
+        String txNo = transferService.transfer(from.id(), newKey(),
+                new TransferRequest(from.accountNo(), to.accountNo(), 1_000L, "점심값")).response().txNo();
 
         getAs(from, "/api/v1/transactions/" + txNo)
                 .andExpect(status().isOk())

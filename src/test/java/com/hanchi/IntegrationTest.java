@@ -14,7 +14,7 @@ import org.testcontainers.mysql.MySQLContainer;
 public abstract class IntegrationTest {
 
     @ServiceConnection
-    static final MySQLContainer MYSQL = new MySQLContainer("mysql:8.4");
+    protected static final MySQLContainer MYSQL = new MySQLContainer("mysql:8.4");
 
     static {
         MYSQL.start();

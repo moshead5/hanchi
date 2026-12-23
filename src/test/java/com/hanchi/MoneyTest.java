@@ -16,6 +16,10 @@ import com.hanchi.transfer.ChargeRequest;
 import com.hanchi.transfer.ChargeService;
 import com.hanchi.transfer.TransferRequest;
 import com.hanchi.transfer.TransferService;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
@@ -55,7 +59,7 @@ public abstract class MoneyTest extends IntegrationTest {
     @Autowired
     protected JsonMapper jsonMapper;
 
-    protected record User(Long id, String token, String accountNo) {
+    public record User(Long id, String token, String accountNo) {
     }
 
     /** 계좌 하나를 가진 회원을 만들고 충전한다. */
@@ -65,9 +69,13 @@ public abstract class MoneyTest extends IntegrationTest {
         String token = authService.login(new LoginRequest(email, PASSWORD)).accessToken();
         User user = new User(id, token, accountService.open(id).accountNo());
         for (long left = balance; left > 0; left -= 1_000_000) {
-            chargeService.charge(id, new ChargeRequest(user.accountNo(), Math.min(left, 1_000_000)));
+            chargeService.charge(id, newKey(), new ChargeRequest(user.accountNo(), Math.min(left, 1_000_000)));
         }
         return user;
+    }
+
+    protected static String newKey() {
+        return UUID.randomUUID().toString();
     }
 
     protected long balance(User user) {
@@ -75,7 +83,8 @@ public abstract class MoneyTest extends IntegrationTest {
     }
 
     protected void transfer(User from, User to, long amount) {
-        transferService.transfer(from.id(), new TransferRequest(from.accountNo(), to.accountNo(), amount, null));
+        transferService.transfer(
+                from.id(), newKey(), new TransferRequest(from.accountNo(), to.accountNo(), amount, null));
     }
 
     protected ResultActions getAs(User user, String path) throws Exception {
@@ -83,7 +92,11 @@ public abstract class MoneyTest extends IntegrationTest {
     }
 
     protected ResultActions postAs(User user, String path, Object body) throws Exception {
-        return send(post(path), user, body);
+        return postAs(user, newKey(), path, body);
+    }
+
+    protected ResultActions postAs(User user, String idempotencyKey, String path, Object body) throws Exception {
+        return send(post(path).header("Idempotency-Key", idempotencyKey), user, body);
     }
 
     protected ResultActions patchAs(User user, String path, Object body) throws Exception {
@@ -121,6 +134,16 @@ public abstract class MoneyTest extends IntegrationTest {
             }
         }
         return rejected;
+    }
+
+    /** 서버가 켜진 뒤 InnoDB에서 일어난 데드락 수 */
+    protected static long deadlocks() throws SQLException {
+        try (Connection root = DriverManager.getConnection(MYSQL.getJdbcUrl(), "root", MYSQL.getPassword());
+                ResultSet result = root.createStatement().executeQuery(
+                        "select count from information_schema.innodb_metrics where name = 'lock_deadlocks'")) {
+            result.next();
+            return result.getLong(1);
+        }
     }
 
     /** 기획서 4.5의 V1, V3, V4를 DB 전체에 대해 검사한다. */
