@@ -1,0 +1,103 @@
+package com.hanchi.ledger;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import org.hibernate.annotations.Immutable;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
+/** 성공한 거래. 추가만 하고 수정하거나 삭제하지 않는다. */
+@Entity
+@Immutable
+public class LedgerTransaction {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @JdbcTypeCode(SqlTypes.CHAR)
+    @Column(nullable = false, length = 26)
+    private String txNo;
+
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(nullable = false)
+    private TransactionType type;
+
+    @Column(nullable = false)
+    private Long fromAccountId;
+
+    @Column(nullable = false)
+    private Long toAccountId;
+
+    @Column(nullable = false)
+    private long amount;
+
+    @Column(nullable = false)
+    private long fee;
+
+    private String memo;
+
+    private Long originalTxId;
+
+    @Column(nullable = false)
+    private LocalDate businessDate;
+
+    @Column(nullable = false)
+    private LocalDateTime createdAt;
+
+    protected LedgerTransaction() {
+    }
+
+    LedgerTransaction(String txNo, TransactionType type, Long fromAccountId, Long toAccountId,
+            long amount, long fee, String memo, LocalDateTime now) {
+        this.txNo = txNo;
+        this.type = type;
+        this.fromAccountId = fromAccountId;
+        this.toAccountId = toAccountId;
+        this.amount = amount;
+        this.fee = fee;
+        this.memo = memo;
+        this.businessDate = now.toLocalDate();
+        this.createdAt = now;
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public String getTxNo() {
+        return txNo;
+    }
+
+    public TransactionType getType() {
+        return type;
+    }
+
+    public Long getFromAccountId() {
+        return fromAccountId;
+    }
+
+    public Long getToAccountId() {
+        return toAccountId;
+    }
+
+    public long getAmount() {
+        return amount;
+    }
+
+    public long getFee() {
+        return fee;
+    }
+
+    public LocalDateTime getCreatedAt() {
+        return createdAt;
+    }
+}
