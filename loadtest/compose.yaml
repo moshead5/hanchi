@@ -27,7 +27,13 @@ services:
     ports:
       - "${LOADTEST_PORT:-18080}:8080"
     volumes:
-      - ../build/libs/hanchi-0.0.1-SNAPSHOT.jar:/app/hanchi.jar:ro
+      - type: bind
+        source: ../build/libs/hanchi-0.0.1-SNAPSHOT.jar
+        target: /app/hanchi.jar
+        read_only: true
+        bind:
+          # jar를 만들지 않고 켜면 도커가 같은 이름의 빈 폴더를 만든다. 대신 오류로 멈추게 한다.
+          create_host_path: false
     environment:
       TZ: Asia/Seoul
       JAVA_TOOL_OPTIONS: -Xmx1g
