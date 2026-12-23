@@ -39,7 +39,6 @@ import tools.jackson.databind.json.JsonMapper;
 public abstract class MoneyTest extends IntegrationTest {
 
     protected static final String PASSWORD = "passw0rd!";
-    protected static final long FEE = 500;
 
     @Autowired
     protected MemberService memberService;
@@ -85,6 +84,21 @@ public abstract class MoneyTest extends IntegrationTest {
     protected void transfer(User from, User to, long amount) {
         transferService.transfer(
                 from.id(), newKey(), new TransferRequest(from.accountNo(), to.accountNo(), amount, null));
+    }
+
+    /** 방금 한 송금을, 수수료 500원을 함께 떼던 때 기록된 모양으로 바꾼다. */
+    protected void addOldFee(String txNo, User from) {
+        Long id = jdbc.sql("select id from ledger_transaction where tx_no = ?").param(txNo).query(Long.class).single();
+        jdbc.sql("update ledger_transaction set fee = 500 where id = ?").param(id).update();
+        jdbc.sql("""
+                update ledger_entry set amount = amount + 500, balance_after = balance_after - 500
+                where transaction_id = ? and side = 'DEBIT'""").param(id).update();
+        jdbc.sql("update account set balance = balance - 500 where account_no = ?").param(from.accountNo()).update();
+        jdbc.sql("""
+                insert into ledger_entry (transaction_id, account_id, side, amount, business_date, created_at)
+                select t.id, a.id, 'CREDIT', 500, t.business_date, t.created_at
+                from ledger_transaction t join account a on a.type = 'SYSTEM_FEE' where t.id = ?""")
+                .param(id).update();
     }
 
     protected ResultActions getAs(User user, String path) throws Exception {
@@ -166,7 +180,7 @@ public abstract class MoneyTest extends IntegrationTest {
         long fee = sumOf("SYSTEM_FEE", "CREDIT");
         long balances = jdbc.sql("select coalesce(sum(balance), 0) from account where type = 'USER'")
                 .query(Long.class).single();
-        assertThat(cash).as("V4 현금 = 회원 잔액 합 + 수수료").isEqualTo(balances + fee);
+        assertThat(cash).as("V4 현금 = 회원 잔액 합 + 예전 수수료").isEqualTo(balances + fee);
     }
 
     private long sumOf(String accountType, String increasingSide) {

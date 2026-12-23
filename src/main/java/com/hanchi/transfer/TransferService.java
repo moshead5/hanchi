@@ -92,8 +92,7 @@ public class TransferService {
         memberService.requireActive(idempotent.memberId());
         from.requireActive();
         to.requireActive();
-        long fee = policy.transferFee();
-        if (from.getBalance() < request.amount() + fee) {
+        if (from.getBalance() < request.amount()) {
             throw new BusinessException(ErrorCode.INSUFFICIENT_BALANCE);
         }
         long usedToday = transactionRepository.sumTransferred(fromId, now.toLocalDate());
@@ -101,7 +100,7 @@ public class TransferService {
             throw new BusinessException(ErrorCode.DAILY_LIMIT_EXCEEDED);
         }
 
-        LedgerTransaction transaction = ledger.transfer(from, to, request.amount(), fee, request.memo(), now);
+        LedgerTransaction transaction = ledger.transfer(from, to, request.amount(), request.memo(), now);
         TransferResponse response = TransferResponse.of(transaction, from.getBalance());
         idempotency.save(idempotent, transaction.getId(), response);
         return IdempotentResult.created(response);

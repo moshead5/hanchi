@@ -12,6 +12,7 @@ import com.hanchi.ledger.LedgerTransactionRepository;
 import com.hanchi.member.MemberRepository;
 import com.hanchi.member.MemberService;
 import com.hanchi.member.SignUpRequest;
+import com.hanchi.settlement.SettlementRepository;
 import com.hanchi.transfer.ChargeRequest;
 import com.hanchi.transfer.ChargeService;
 import com.hanchi.transfer.TransferRequest;
@@ -56,6 +57,7 @@ class DemoDataInitializer implements ApplicationRunner {
 
     private final DemoDataProperties properties;
     private final MemberRepository memberRepository;
+    private final SettlementRepository settlementRepository;
     private final MemberService memberService;
     private final AccountService accountService;
     private final ChargeService chargeService;
@@ -74,9 +76,10 @@ class DemoDataInitializer implements ApplicationRunner {
             PasswordEncoder passwordEncoder, AccountRepository accountRepository,
             LedgerTransactionRepository transactionRepository, Ledger ledger, IdempotencyService idempotency,
             LockRetry lockRetry, PolicyProperties policy, RateLimitProperties rateLimit,
-            PlatformTransactionManager transactionManager, Clock clock) {
+            SettlementRepository settlementRepository, PlatformTransactionManager transactionManager, Clock clock) {
         this.properties = properties;
         this.memberRepository = memberRepository;
+        this.settlementRepository = settlementRepository;
         this.memberService = new MemberService(memberRepository, passwordEncoder, lockRetry, rateLimit, demoClock);
         this.accountService = new AccountService(accountRepository, memberRepository, memberService,
                 transactionRepository, lockRetry, policy, demoClock);
@@ -100,6 +103,10 @@ class DemoDataInitializer implements ApplicationRunner {
         }
         if (memberRepository.existsByEmail(email(1))) {
             log.info("{} 회원이 이미 있어 테스트 데이터를 만들지 않았습니다.", email(1));
+            return;
+        }
+        if (settlementRepository.exists()) {
+            log.warn("이미 정산한 날짜에는 거래를 추가할 수 없어 테스트 데이터를 만들지 않았습니다.");
             return;
         }
         // 중간에 실패하면 일부만 남지 않도록 한 트랜잭션으로 묶는다. 새로 만든 계좌만 잠그므로 다른 요청과 겹치지 않는다.
@@ -160,7 +167,7 @@ class DemoDataInitializer implements ApplicationRunner {
         long amount = random.nextBoolean() ? (1 + random.nextInt(30)) * 10_000L : (3 + random.nextInt(60)) * 1_000L;
 
         demoClock.moveTo(time);
-        if (accountService.get(from.id(), fromAccountNo).balance() < amount + policy.transferFee()) {
+        if (accountService.get(from.id(), fromAccountNo).balance() < amount) {
             chargeService.charge(from.id(), newKey(),
                     new ChargeRequest(fromAccountNo, (4 + random.nextInt(7)) * 100_000L));
             demoClock.moveTo(time.plusMinutes(1 + random.nextInt(8)));
