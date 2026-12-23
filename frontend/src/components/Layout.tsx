@@ -11,6 +11,7 @@ const MENU = {
   ],
   ADMIN: [
     ['/admin/members', '회원 관리'],
+    ['/admin/settlements', '정산·대조'],
     ['/admin/audit-logs', '감사 로그'],
     ['/admin/api-docs', 'API 문서'],
   ],
@@ -41,13 +42,13 @@ export default function Layout({ session }: { session: Session }) {
           <NavLink to="/" aria-label="한치 첫 화면" className="inline-flex min-h-11 items-center text-sea">
             <Logo />
           </NavLink>
-          <nav aria-label="주 메뉴" className="flex grow flex-wrap max-sm:order-last max-sm:-ml-3.5 max-sm:w-full">
+          <nav aria-label="주 메뉴" className="flex grow flex-wrap max-sm:order-last max-sm:-ml-2 max-sm:w-full">
             {MENU[session.role].map(([to, name]) => (
               <NavLink
                 key={to}
                 to={to}
                 end
-                className="inline-flex min-h-11 items-center px-3.5 font-medium text-mute aria-[current=page]:font-semibold aria-[current=page]:text-ink aria-[current=page]:shadow-[inset_0_-3px_0_var(--color-sea)]"
+                className="inline-flex min-h-11 items-center px-3.5 font-medium max-sm:px-2 text-mute aria-[current=page]:font-semibold aria-[current=page]:text-ink aria-[current=page]:shadow-[inset_0_-3px_0_var(--color-sea)]"
               >
                 {name}
               </NavLink>
