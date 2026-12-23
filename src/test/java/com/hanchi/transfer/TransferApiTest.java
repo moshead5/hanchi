@@ -179,8 +179,8 @@ class TransferApiTest extends MoneyTest {
         getAs(from, "/api/v1/transactions/" + after).andExpect(jsonPath("$.counterpartyName").value("이**어"));
     }
 
-    private void rename(User user, String name) {
-        jdbc.sql("update member set name = ? where id = ?").param(name).param(user.id()).update();
+    private void rename(User user, String name) throws Exception {
+        patchAs(user, "/api/v1/members/me", Map.of("name", name)).andExpect(status().isOk());
     }
 
     @Test
