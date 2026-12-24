@@ -28,6 +28,7 @@ public enum ErrorCode {
     INSUFFICIENT_BALANCE(HttpStatus.CONFLICT, "잔액이 부족합니다."),
     DAILY_LIMIT_EXCEEDED(HttpStatus.CONFLICT, "1일 송금 한도를 넘었습니다."),
     SCHEDULE_LIMIT_EXCEEDED(HttpStatus.CONFLICT, "한 계좌에 등록할 수 있는 예약 수를 넘었습니다."),
+    SCHEDULE_MISSED(HttpStatus.CONFLICT, "보낼 시각보다 하루 넘게 늦어져 보내지 않았습니다."),
     SCHEDULE_ENDED(HttpStatus.CONFLICT, "이미 처리가 끝난 예약입니다."),
     NOT_REVERSIBLE(HttpStatus.CONFLICT, "송금만 취소할 수 있습니다."),
     ALREADY_REVERSED(HttpStatus.CONFLICT, "이미 취소된 송금입니다."),

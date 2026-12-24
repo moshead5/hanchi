@@ -283,7 +283,7 @@ class CrashTest {
         jdbc.sql(("""
                 insert into scheduled_transfer (member_id, from_account_id, to_account_id, amount, repeat_type, status,
                     first_run_at, next_run_at, next_attempt_at, created_at) values """ + " " + values)
-                .replace("@t", "'2026-01-01 09:00:00'")).update();
+                .replace("@t", "'" + LocalDateTime.now(ZoneId.of("Asia/Seoul")).minusMinutes(1).withNano(0) + "'")).update();
     }
 
     private void assertAllSchedulesSentOnce(List<User> users) {
