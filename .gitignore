@@ -19,3 +19,6 @@ frontend/dist/
 /pool-*.md
 /side.md
 /metrics.md
+
+# 백업을 올릴 곳의 접속 정보와 암호
+/backup/rclone.conf
