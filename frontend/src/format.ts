@@ -23,6 +23,11 @@ export const weekday = (iso: string) => weekdayFormat.format(new Date(iso))
 /** 며칠 전의 한국 날짜. 2026-12-23 꼴이다. */
 export const isoDay = (daysAgo: number) =>
   new Date(Date.now() + (9 - daysAgo * 24) * 3_600_000).toISOString().slice(0, 10)
+/** 정각은 '오전 9시'처럼 쓴다. */
+export const hourName = (hour: number) => `${hour < 12 ? '오전' : '오후'} ${hour % 12 || 12}시`
+/** 2026-12-25 꼴의 날짜와 시각을 한국 시각으로 본다. */
+export const seoulTime = (date: string, hour: number) => `${date}T${String(hour).padStart(2, '0')}:00:00+09:00`
+export const seoulHour = (iso: string) => (new Date(iso).getUTCHours() + 9) % 24
 export const time = (iso: string) => timeFormat.format(new Date(iso))
 
 export function describe(entry: Entry) {
