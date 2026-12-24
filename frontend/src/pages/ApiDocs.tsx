@@ -1,4 +1,4 @@
-import { type FormEvent, useRef, useState } from 'react'
+import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { api, authorized, getSession, publicApi, rawRequest, roleOf } from '../api/client'
 import { buildRequest, type Endpoint, type OpenApi, parse, type Permission } from '../api/openapi'
 import type { Account, Tokens } from '../api/types'
@@ -307,6 +307,29 @@ function Runner({ endpoint, member, setMember }: RunnerProps) {
 function MemberLogin({ onLogin }: { onLogin: (member: TestMember) => void }) {
   const [form, setForm] = useState({ email: '', password: '' })
   const [state, setState] = useState({ busy: false, error: '' })
+  const [filled, setFilled] = useState(false)
+  const touched = useRef(false)
+
+  // 예시 계정을 미리 넣는다. 받는 사이에 직접 입력했으면 덮어쓰지 않고, 못 받으면 빈칸으로 둔다.
+  useEffect(() => {
+    let ignore = false
+    api<{ email: string; password: string } | undefined>('/api/v1/admin/demo-member')
+      .then((demo) => {
+        if (ignore || touched.current || !demo) return
+        setForm(demo)
+        setFilled(true)
+      })
+      .catch(() => {})
+    return () => {
+      ignore = true
+    }
+  }, [])
+
+  function edit(change: Partial<typeof form>) {
+    touched.current = true
+    setFilled(false)
+    setForm((old) => ({ ...old, ...change }))
+  }
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -315,7 +338,7 @@ function MemberLogin({ onLogin }: { onLogin: (member: TestMember) => void }) {
       const { accessToken, refreshToken } = await publicApi<Tokens>('/api/v1/auth/login', { method: 'POST', body: form })
       if (roleOf(accessToken) === 'ADMIN') {
         await publicApi('/api/v1/auth/logout', { method: 'POST', body: { refreshToken } }, accessToken).catch(() => {})
-        setForm({ email: '', password: '' })
+        edit({ email: '', password: '' })
         setState({
           busy: false,
           error: '관리자 계정입니다. 여기에는 일반 회원으로 로그인하세요. 관리자로 실행하려면 위의 "실행할 계정"에서 관리자를 고르세요.',
@@ -331,8 +354,9 @@ function MemberLogin({ onLogin }: { onLogin: (member: TestMember) => void }) {
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-3 bg-mist p-4">
-      <Field id="test-email" label="테스트 회원 이메일" type="email" autoComplete="off" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
-      <Field id="test-password" label="비밀번호" type="password" autoComplete="new-password" required value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
+      <Field id="test-email" label="테스트 회원 이메일" type="email" autoComplete="off" required value={form.email} onChange={(e) => edit({ email: e.target.value })} />
+      <Field id="test-password" label="비밀번호" type="password" autoComplete="new-password" required value={form.password} onChange={(e) => edit({ password: e.target.value })} />
+      {filled && <p className="text-sm text-mute">예시 계정을 넣어 두었습니다. 다른 계정으로 바꿔 써도 됩니다.</p>}
       {state.error && <Alert>{state.error}</Alert>}
       <button type="submit" disabled={state.busy} className={`${secondary} self-start`}>
         {state.busy ? '로그인하는 중' : '테스트 회원 로그인'}
