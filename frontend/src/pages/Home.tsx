@@ -1,9 +1,9 @@
-import { type FormEvent, useEffect, useRef, useState } from 'react'
+import { type FormEvent, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, ApiError } from '../api/client'
 import type { Account, AccountDetail, EntryPage } from '../api/types'
 import BalanceChart from '../components/BalanceChart'
-import { useNotifications } from '../components/Layout'
+import { useOnArrival } from '../components/Layout'
 import Modal from '../components/Modal'
 import Ruler from '../components/Ruler'
 import Sea from '../components/Sea'
@@ -75,14 +75,10 @@ function AccountHome({ account, accounts, select, onChange }: AccountHomeProps) 
     () => Promise.all([api<AccountDetail>(path), api<EntryPage>(`${path}/entries?size=9`)]),
     [path],
   )
-  const { arrived } = useNotifications()
-  const shown = useRef(arrived)
-  useEffect(() => {
-    if (shown.current === arrived) return
-    shown.current = arrived
+  useOnArrival(() => {
     reload()
     onChange()
-  }, [arrived, reload, onChange])
+  })
   const [panel, setPanel] = useState<'charge' | 'limit'>()
   // 알림은 새 잔액과 함께 보이도록, 다시 불러온 뒤에 띄운다.
   const [notice, setNotice] = useState<{ message: string; before: typeof data }>()

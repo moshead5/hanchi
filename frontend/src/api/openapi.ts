@@ -53,7 +53,7 @@ export interface Endpoint {
   errors: { status: string; code: string; meaning: string }[]
 }
 
-const GROUPS = ['인증·회원', '계좌', '충전·송금', '알림', '관리자']
+const GROUPS = ['인증·회원', '계좌', '충전·송금', '예약 송금·자동이체', '알림', '관리자']
 const METHODS = ['get', 'post', 'put', 'patch', 'delete']
 const JSON_TYPE = 'application/json'
 
@@ -63,7 +63,11 @@ const orderOf = (group: string) => {
 }
 
 const typeName = (schema?: Schema) => (schema?.format === 'int64' ? 'Long' : (schema?.type ?? 'object'))
-const text = (value: unknown) => (value === undefined || value === null ? '' : String(value))
+const text = (value: unknown): string =>
+  value === undefined || value === null ? '' : Array.isArray(value) ? JSON.stringify(value) : String(value)
+/** 목록은 항목의 예시로 [3012]처럼 채운다. */
+const initialOf = (schema?: Schema) =>
+  text(schema?.example ?? schema?.default ?? (schema?.items?.example === undefined ? undefined : [schema.items.example]))
 
 export function parse(doc: OpenApi): Endpoint[] {
   const resolve = (schema?: Schema): Schema | undefined =>
@@ -102,7 +106,7 @@ export function parse(doc: OpenApi): Endpoint[] {
             type: typeName(p.schema),
             required: p.required ?? false,
             description: p.description ?? '',
-            initial: text(p.schema?.example ?? p.schema?.default),
+            initial: initialOf(p.schema),
           })),
           ...Object.entries(body?.properties ?? {}).map(([name, schema]) => ({
             name,
@@ -110,7 +114,7 @@ export function parse(doc: OpenApi): Endpoint[] {
             type: typeName(schema),
             required: body?.required?.includes(name) ?? false,
             description: schema.description ?? '',
-            initial: text(schema.example),
+            initial: initialOf(schema),
           })),
         ],
         success: { status: ok, example: okSchema ? JSON.stringify(example(okSchema), null, 2) : '' },
@@ -150,10 +154,17 @@ export function buildRequest(endpoint: Endpoint, values: Record<string, string>)
   }
 }
 
-/** 숫자가 아닌 값은 문자열 그대로 보내 서버가 거절하는 모습을 볼 수 있게 한다. */
+/** 숫자나 목록이 아닌 값은 문자열 그대로 보내 서버가 거절하는 모습을 볼 수 있게 한다. */
 function toJson(type: string, value: string): unknown {
   if (type === 'Long' || type === 'integer' || type === 'number') {
     return value.trim() && Number.isFinite(Number(value)) ? Number(value) : value
+  }
+  if (type === 'array') {
+    try {
+      return JSON.parse(value)
+    } catch {
+      return value
+    }
   }
   return type === 'boolean' && /^(true|false)$/.test(value) ? value === 'true' : value
 }

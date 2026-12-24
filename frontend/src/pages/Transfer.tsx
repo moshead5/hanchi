@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { api, ApiError, authorized } from '../api/client'
 import type { AccountDetail, Repeat, ScheduleRequest, ScheduleResult, TransferRequest, TransferResult } from '../api/types'
 import AccountSelect from '../components/AccountSelect'
+import { useOnArrival } from '../components/Layout'
 import Ruler from '../components/Ruler'
 import { Alert, chip, Field, input, Loading, primary, Rows, secondary } from '../components/ui'
 import { accountNo, digits, fullDay, hourName, isoDay, seoulHour, seoulTime, won } from '../format'
@@ -48,6 +49,13 @@ export default function Transfer() {
   const [result, setResult] = useState<TransferResult>()
   const [scheduled, setScheduled] = useState<ScheduleResult>()
   const holder = useHolder(form.to, selected?.accountNo)
+
+  // 확인 화면부터는 보내는 중에 잔액이 바뀌거나 오류로 화면이 가려지지 않게 그대로 둔다.
+  useOnArrival(() => {
+    if (prepared) return
+    accounts.reload()
+    detail.reload()
+  })
 
   const step = result || scheduled ? 2 : prepared ? 1 : 0
   const account = detail.data?.accountNo === selected?.accountNo ? detail.data : undefined
