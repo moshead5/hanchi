@@ -117,3 +117,5 @@ hanchi:
     secret: ${JWT_SECRET}
     access-token-ttl: 15m
     refresh-token-ttl: 14d
+    # 비밀번호 없이 둘러보는 체험 토큰. 다시 발급하지 않으므로 이 시간이 지나면 체험이 끝난다.
+    trial-token-ttl: 1h

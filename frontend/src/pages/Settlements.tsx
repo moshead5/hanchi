@@ -7,6 +7,7 @@ import Modal from '../components/Modal'
 import Split, { reveal, splitItem } from '../components/Split'
 import { Alert, chip, Field, Loading, primary, Rows, secondary } from '../components/ui'
 import { accountNo, fullDay, isoDay, time, weekday, won } from '../format'
+import { useTrial } from '../session'
 import { useLoad } from '../useLoad'
 
 const PATH = '/api/v1/admin/settlements'
@@ -30,6 +31,7 @@ const run = (date: string) => api(`${PATH}/${date}/run`, { method: 'POST' })
 
 export default function Settlements() {
   const [params, setParams] = useSearchParams()
+  const trial = !!useTrial()
   const [days, setDays] = useState(30)
   const [asking, setAsking] = useState(false)
   const [version, setVersion] = useState(0)
@@ -56,7 +58,7 @@ export default function Settlements() {
   return (
     <>
       <AdminTitle title="정산" about="하루 동안 오간 돈이 1원까지 맞는지 네 가지로 확인합니다.">
-        <button type="button" aria-haspopup="dialog" onClick={() => setAsking(true)} className={secondary}>
+        <button type="button" aria-haspopup="dialog" disabled={trial} onClick={() => setAsking(true)} className={secondary}>
           날짜 골라 정산하기
         </button>
       </AdminTitle>
@@ -84,7 +86,7 @@ export default function Settlements() {
             {error && <Alert onRetry={reload}>{error}</Alert>}
             {!data && !error && <Loading />}
             {data && !settlements.length && (
-              <p className="border-t-2 border-ink py-4 text-mute">이 기간에 정산한 날이 없습니다. 위의 "날짜 골라 정산하기"로 시작하세요.</p>
+              <p className="border-t-2 border-ink py-4 text-mute">이 기간에 정산한 날이 없습니다.{!trial && ' 위의 "날짜 골라 정산하기"로 시작하세요.'}</p>
             )}
             {settlements.length > 0 && (
               <ul className="border-t-2 border-ink">
@@ -143,6 +145,7 @@ export default function Settlements() {
 function Detail({ date, onLoaded }: { date: string; onLoaded: (settlement: Settlement) => void }) {
   const { data, error, reload } = useLoad(() => api<SettlementDetail>(`${PATH}/${date}`), [date])
   const [starting, setStarting] = useState({ busy: false, error: '' })
+  const trial = !!useTrial()
   const [fixing, setFixing] = useState<Diff>()
   // 정산 중에는 이전 실행의 값이 남아 있을 수 있어 결과를 보여주지 않는다.
   const running = data?.settlement.status === 'RUNNING'
@@ -187,7 +190,7 @@ function Detail({ date, onLoaded }: { date: string; onLoaded: (settlement: Settl
             </p>
           </div>
           {bad(s.status) && (
-            <button type="button" onClick={again} disabled={starting.busy} className={open.length ? secondary : primary}>
+            <button type="button" onClick={again} disabled={trial || starting.busy} className={open.length ? secondary : primary}>
               다시 정산하기
             </button>
           )}
@@ -248,7 +251,7 @@ function Detail({ date, onLoaded }: { date: string; onLoaded: (settlement: Settl
                   )}
                 </div>
                 {!d.resolvedAt && (
-                  <button type="button" aria-haspopup="dialog" onClick={() => setFixing(d)} className={chip}>
+                  <button type="button" aria-haspopup="dialog" disabled={trial} onClick={() => setFixing(d)} className={chip}>
                     처리 내용 적기
                   </button>
                 )}

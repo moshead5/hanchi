@@ -1,5 +1,6 @@
 package com.hanchi.settlement;
 
+import com.hanchi.auth.Trial;
 import com.hanchi.common.config.OpenApiConfig;
 import com.hanchi.common.docs.ApiErrors;
 import com.hanchi.common.docs.ApiTags;
@@ -65,9 +66,10 @@ public class SettlementController {
     @Operation(summary = "정산 상세", description = "그날의 합계, 하루 끝 잔액, 안 맞는 기록 목록을 조회한다.")
     @ApiErrors({ErrorCode.INVALID_REQUEST, ErrorCode.SETTLEMENT_NOT_FOUND})
     @GetMapping("/settlements/{date}")
-    public SettlementDetailResponse get(@Parameter(description = "정산 날짜")
+    public SettlementDetailResponse get(@AuthenticationPrincipal Jwt jwt, @Parameter(description = "정산 날짜")
             @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
-        return service.get(date);
+        SettlementDetailResponse detail = service.get(date);
+        return Trial.is(jwt) ? detail.forTrial() : detail;
     }
 
     @Operation(summary = "안 맞는 것 처리 기록",

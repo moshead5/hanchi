@@ -114,8 +114,9 @@ public class AccountService {
         return new BusinessException(ErrorCode.INVALID_REQUEST, "한도를 올리려면 비밀번호를 입력해 주세요.");
     }
 
-    public HolderResponse findHolder(Long memberId, String accountNo) {
-        holderLookupLimiter.acquire(memberId);
+    /** @param caller 횟수를 함께 셀 사람 */
+    public HolderResponse findHolder(Object caller, String accountNo) {
+        holderLookupLimiter.acquire(caller);
         String name = accountRepository.findHolderName(accountNo)
                 .orElseThrow(() -> new BusinessException(ErrorCode.ACCOUNT_NOT_FOUND));
         return new HolderResponse(accountNo, NameMasker.mask(name));
