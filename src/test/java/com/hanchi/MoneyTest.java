@@ -40,6 +40,14 @@ public abstract class MoneyTest extends IntegrationTest {
 
     protected static final String PASSWORD = "passw0rd!";
 
+    public static final String MISSING_NOTIFICATIONS = """
+            select count(*) from ledger_transaction t
+            join account f on f.id = t.from_account_id
+            join account r on r.id = t.to_account_id and r.member_id <> f.member_id
+            left join notification n on n.event_id = t.tx_no and n.member_id = r.member_id
+                and n.type = 'TRANSFER_RECEIVED'
+            where t.type = 'TRANSFER' and n.id is null""";
+
     @Autowired
     protected MemberService memberService;
 
@@ -148,6 +156,11 @@ public abstract class MoneyTest extends IntegrationTest {
             }
         }
         return rejected;
+    }
+
+    /** 다른 회원에게 한 송금 중 받은 회원의 입금 알림이 없는 것의 수. 두 번 알리는 것은 유니크 제약이 막는다. */
+    protected long transfersWithoutNotification() {
+        return jdbc.sql(MISSING_NOTIFICATIONS).query(Long.class).single();
     }
 
     /** 서버가 켜진 뒤 InnoDB에서 일어난 데드락 수 */

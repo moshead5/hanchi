@@ -7,10 +7,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.hanchi.MoneyTest;
+import com.hanchi.account.AccountRepository;
 import com.hanchi.common.config.TimeConfig;
 import com.hanchi.common.db.AccountGate;
 import com.hanchi.common.db.LockRetry;
 import com.hanchi.common.error.ErrorCode;
+import com.hanchi.notification.Notifier;
 import com.hanchi.transfer.ChargeRequest;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -48,6 +50,12 @@ class ScheduledTransferTest extends MoneyTest {
 
     @Autowired
     LockRetry lockRetry;
+
+    @Autowired
+    AccountRepository accountRepository;
+
+    @Autowired
+    Notifier notifier;
 
     private User from;
     private User to;
@@ -136,6 +144,9 @@ class ScheduledTransferTest extends MoneyTest {
         assertThat(balance(to)).isEqualTo(150_000);
         assertThat(balance(from)).isZero();
         assertThat(runs(id)).containsExactly("SENT");
+        assertThat(notifications(from)).containsExactly("SCHEDULE_DELAYED 홍*동 님에게 150,000원을 보내지 못했습니다(예약 송금). "
+                + "잔액이 부족합니다. 오늘 자정 전까지 매시 정각에 다시 시도합니다.");
+        assertThat(notifications(to)).containsExactly("TRANSFER_RECEIVED 김*치 님이 150,000원을 보냈습니다.");
     }
 
     @Test
@@ -157,6 +168,17 @@ class ScheduledTransferTest extends MoneyTest {
         assertThat(jdbc.sql("select last_failure from scheduled_transfer where id = ?").param(monthly)
                 .query(String.class).optional()).isEmpty();
         assertThat(balance(from)).isEqualTo(100_000);
+        String notSent = " 홍*동 님에게 150,000원을 보내지 못했습니다(%s). 잔액이 부족합니다. %s";
+        String retry = "오늘 자정 전까지 매시 정각에 다시 시도합니다.";
+        assertThat(notifications(from)).as("여러 번 다시 시도해도 지연과 실패를 한 번씩만 알린다").containsExactlyInAnyOrder(
+                "SCHEDULE_DELAYED" + notSent.formatted("예약 송금", retry),
+                "SCHEDULE_DELAYED" + notSent.formatted("자동이체", retry),
+                "SCHEDULE_FAILED" + notSent.formatted("예약 송금", "다시 보내지 않습니다."),
+                "SCHEDULE_FAILED" + notSent.formatted("자동이체", "다음 달에는 예정대로 보냅니다."));
+        assertThat(notifications(to)).isEmpty();
+
+        runAt(at.plusMonths(1));
+        assertThat(notifications(from)).as("다음 달에 또 실패하면 새로 알린다").hasSize(5);
     }
 
     @Test
@@ -185,6 +207,8 @@ class ScheduledTransferTest extends MoneyTest {
         assertThat(runs(id)).containsExactly(code);
         assertThat(scheduleStatus(id)).isEqualTo("ENDED");
         assertThat(balance(to)).isZero();
+        assertThat(notifications(from)).singleElement().asString().startsWith("SCHEDULE_FAILED")
+                .contains(ErrorCode.valueOf(code).message());
     }
 
     @Test
@@ -319,7 +343,13 @@ class ScheduledTransferTest extends MoneyTest {
     /** 예약을 보내는 때만 정한 시각으로 바꾼다. 송금 자체는 지금 시각으로 기록된다. */
     private ScheduledTransferRunner runnerAt(LocalDateTime now) {
         return new ScheduledTransferRunner(repository, runRepository, transferService, accountGate, lockRetry,
+                accountRepository, notifier,
                 Clock.fixed(now.atZone(KST).toInstant(), KST), false);
+    }
+
+    private List<String> notifications(User user) {
+        return jdbc.sql("select concat(type, ' ', body) from notification where member_id = ? order by id")
+                .param(user.id()).query(String.class).list();
     }
 
     private LocalDateTime nextRunAt(Long id) {

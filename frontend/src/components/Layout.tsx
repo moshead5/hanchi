@@ -1,7 +1,9 @@
-import { Link, NavLink, Outlet, useOutletContext } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation, useOutletContext } from 'react-router-dom'
 import { api, logout, type Session } from '../api/client'
 import type { Me } from '../api/types'
 import { useLoad } from '../useLoad'
+import { MAX_UNREAD, useUnread } from '../useUnread'
+import NewNotification from './NewNotification'
 
 const MENU = {
   MEMBER: [
@@ -35,10 +37,41 @@ export function Logo() {
 const loadMe = () => api<Me>('/api/v1/members/me')
 
 /** 위쪽 이름과 마이페이지가 같은 정보를 쓴다. 이름을 바꾸고 reload하면 둘 다 바뀐다. */
-export const useMe = () => useOutletContext<ReturnType<typeof useLoad<Me>>>()
+export const useMe = () => useOutletContext<Shared>().me
+/** 새 알림이 오면 arrived가 늘어난다. 돈이 바뀌었을 수 있으므로 잔액을 보여주는 화면은 다시 불러온다. */
+export const useNotifications = () => useOutletContext<Shared>().unread
+
+interface Shared {
+  me: ReturnType<typeof useLoad<Me>>
+  unread: ReturnType<typeof useUnread>
+}
+
+function Bell({ count }: { count: number }) {
+  const shown = count >= MAX_UNREAD ? `${MAX_UNREAD - 1}+` : count
+  return (
+    <Link
+      to="/notifications"
+      aria-label={count ? `알림, 안 읽은 알림 ${shown}개` : '알림'}
+      title="알림"
+      className="relative inline-flex size-11 shrink-0 items-center justify-center"
+    >
+      <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9M10 20.5a2.3 2.3 0 0 0 4 0" />
+      </svg>
+      {count > 0 && (
+        <span className="absolute top-0.5 left-6 min-w-5 rounded-full bg-coral px-1 text-center text-xs leading-5 font-semibold text-white tabular-nums">
+          {shown}
+        </span>
+      )}
+    </Link>
+  )
+}
 
 export default function Layout({ session }: { session: Session }) {
   const me = useLoad(loadMe, [session.email])
+  const member = session.role === 'MEMBER'
+  const unread = useUnread(member)
+  const { pathname } = useLocation()
   // 이름을 못 불러오면 이메일을 보여준다. 불러오는 동안에는 글자가 바뀌어 보이지 않게 비워 둔다.
   const myName = me.data?.name ?? (me.error ? session.email : null)
   return (
@@ -61,7 +94,8 @@ export default function Layout({ session }: { session: Session }) {
             ))}
           </nav>
           <div className="flex min-w-0 items-center gap-4 text-[15px] max-sm:ml-auto">
-            {session.role === 'ADMIN' ? (
+            {member && <Bell count={unread.count} />}
+            {!member ? (
               <span className="truncate font-semibold">관리자</span>
             ) : (
               myName && (
@@ -76,7 +110,8 @@ export default function Layout({ session }: { session: Session }) {
           </div>
         </div>
       </header>
-      <Outlet context={me} />
+      <Outlet context={{ me, unread } satisfies Shared} />
+      {member && pathname !== '/notifications' && <NewNotification notification={unread.fresh} onClose={unread.dismiss} />}
       <footer className="mt-auto border-t border-line lg:group-has-data-split:hidden">
         <p className="mx-auto max-w-290 px-6 py-4.5 text-sm text-mute">
           가상 머니를 쓰는 학습용 프로젝트입니다. 실제 돈은 오가지 않습니다.
