@@ -166,3 +166,13 @@ export interface ServerStatus {
   } | null
   disk: { totalBytes: number; usedBytes: number } | null
 }
+
+/** 네 목록의 i번째 값은 from에서 stepSeconds를 i번 더한 시각의 값이다. 모니터링이 꺼져 있으면 비어 있다. */
+export interface ServerHistory {
+  from: string
+  stepSeconds: number
+  requestsPerMinute: (number | null)[]
+  responseTimeMs: (number | null)[]
+  cpuPercent: (number | null)[]
+  memoryPercent: (number | null)[]
+}

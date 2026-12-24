@@ -1,5 +1,6 @@
 package com.hanchi.monitoring;
 
+import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -12,6 +13,7 @@ import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import org.junit.jupiter.api.AfterAll;
@@ -102,20 +104,65 @@ class ServerStatusApiTest extends IntegrationTest {
                 .andExpect(jsonPath("$.disk").value(nullValue()));
     }
 
+    @Test
+    @DisplayName("기록은 시각에 맞춰 넣고, 값이 없는 때는 비운다")
+    void history() throws Exception {
+        VALUES.put(ServerStatusService.requestsPerMinute(300), "6");
+        VALUES.put("1000 * " + ServerStatusService.responseTime(300), "NaN");
+        VALUES.put(ServerStatusService.cpuPercent(300), "3.5");
+        history("1").andExpect(status().isOk())
+                .andExpect(jsonPath("$.stepSeconds").value(30))
+                .andExpect(jsonPath("$.requestsPerMinute", hasSize(121)))
+                .andExpect(jsonPath("$.requestsPerMinute[0]").value(6.0))
+                .andExpect(jsonPath("$.requestsPerMinute[1]").value(nullValue()))
+                .andExpect(jsonPath("$.requestsPerMinute[120]").value(6.0))
+                .andExpect(jsonPath("$.responseTimeMs[0]").value(nullValue()))
+                .andExpect(jsonPath("$.cpuPercent[120]").value(3.5))
+                .andExpect(jsonPath("$.memoryPercent", hasSize(121)));
+    }
+
+    @Test
+    @DisplayName("기간이 길면 간격만큼 평균을 내고, 모니터링이 멈추면 빈 목록을 준다")
+    void historyPeriods() throws Exception {
+        VALUES.put(ServerStatusService.cpuPercent(5040), "4");
+        history("168").andExpect(jsonPath("$.stepSeconds").value(5040))
+                .andExpect(jsonPath("$.cpuPercent[0]").value(4.0));
+        history("0").andExpect(status().isBadRequest());
+        history("169").andExpect(status().isBadRequest());
+        responseStatus = 503;
+        history("1").andExpect(status().isOk()).andExpect(jsonPath("$.cpuPercent", hasSize(0)));
+        mvc.perform(get(ServerStatusController.PATH + "/history")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_USER"))))
+                .andExpect(status().isForbidden());
+    }
+
     private ResultActions check() throws Exception {
-        return mvc.perform(get(ServerStatusController.PATH)
-                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))))
-                .andExpect(status().isOk());
+        return getAsAdmin(ServerStatusController.PATH).andExpect(status().isOk());
+    }
+
+    private ResultActions history(String hours) throws Exception {
+        return getAsAdmin(ServerStatusController.PATH + "/history?hours=" + hours);
+    }
+
+    private ResultActions getAsAdmin(String path) throws Exception {
+        return mvc.perform(get(path).with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))));
     }
 
     private static HttpServer startServer() {
         try {
             HttpServer server = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
             server.createContext("/api/v1/query", exchange -> {
-                String query = URLDecoder.decode(
-                        exchange.getRequestURI().getRawQuery().substring("query=".length()), StandardCharsets.UTF_8);
-                String value = VALUES.get(query);
-                String result = value == null ? "" : "{\"metric\":{},\"value\":[1798102800.123,\"" + value + "\"]}";
+                Map<String, String> params = new HashMap<>();
+                for (String param : exchange.getRequestURI().getRawQuery().split("&")) {
+                    String[] pair = param.split("=", 2);
+                    params.put(pair[0], URLDecoder.decode(pair[1], StandardCharsets.UTF_8));
+                }
+                String value = VALUES.get(params.get("query"));
+                // 기록을 물으면 처음과 마지막 값만 준다.
+                String samples = params.containsKey("step")
+                        ? "\"values\":[[%s,\"%s\"],[%s,\"%s\"]]".formatted(params.get("start"), value, params.get("end"), value)
+                        : "\"value\":[1798102800.123,\"" + value + "\"]";
+                String result = value == null ? "" : "{\"metric\":{}," + samples + "}";
                 byte[] body = ("{\"status\":\"success\",\"data\":{\"resultType\":\"vector\",\"result\":["
                         + result + "]}}").getBytes(StandardCharsets.UTF_8);
                 exchange.getResponseHeaders().add("Content-Type", "application/json");
