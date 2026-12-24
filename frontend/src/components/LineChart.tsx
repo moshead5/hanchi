@@ -21,6 +21,24 @@ export function linePath(values: (number | null)[], top: number) {
     .join('')
 }
 
+/** 이보다 좁은 구간에는 이유를 적지 않는다. 휴대폰에서도 글자가 구간 안에 들어가는 폭이다. */
+const LABEL_SHARE = 0.22
+
+/** 값이 없는 구간. 선이 끝난 점부터 다시 시작하는 점까지이고, 중간에 이유가 바뀌면 나눈다. */
+export function gaps(values: (number | null)[], why: (index: number) => string) {
+  const last = values.length - 1
+  const found: { from: number; to: number; reason: string }[] = []
+  values.forEach((v, i) => {
+    if (v !== null) return
+    const reason = why(i)
+    const to = Math.min(last, values[i + 1] === null ? i + 0.5 : i + 1)
+    const before = found.at(-1)
+    if (values[i - 1] === null && before?.reason === reason) before.to = to
+    else found.push({ from: Math.max(0, values[i - 1] === null ? i - 0.5 : i - 1), to, reason })
+  })
+  return found
+}
+
 interface LineChartProps {
   title: string
   from: string
@@ -30,11 +48,13 @@ interface LineChartProps {
   /** 값이 작아도 세로축은 여기까지 그린다. 작은 변화가 커 보이지 않게 한다. */
   min: number
   goal?: number
+  /** 값이 없는 이유 */
+  why?: (index: number) => string
   children: ReactNode
 }
 
 /** 시간에 따라 바뀌는 값 하나를 선으로 보여준다. 가리키거나 화살표 키로 옮기면 그때의 값이 위에 나온다. */
-export default function LineChart({ title, from, stepSeconds, values, format, min, goal, children }: LineChartProps) {
+export default function LineChart({ title, from, stepSeconds, values, format, min, goal, why = () => '기록 없음', children }: LineChartProps) {
   const [picked, setPicked] = useState<number>()
   const last = values.length - 1
   const index = picked ?? last
@@ -43,7 +63,7 @@ export default function LineChart({ title, from, stepSeconds, values, format, mi
   const at = (i: number) => new Date(Date.parse(from) + i * stepSeconds * 1000).toISOString()
   const long = last * stepSeconds >= DAY_SECONDS
   const moment = `${long ? `${day(at(index))} ` : ''}${time(at(index))}`
-  const reading = value === null ? '값 없음' : format(value)
+  const reading = value === null ? why(index) : format(value)
   const left = `${(index / last) * 100}%`
   const y = (v: number) => HEIGHT * (1 - v / top)
 
@@ -94,6 +114,16 @@ export default function LineChart({ title, from, stepSeconds, values, format, mi
           className="relative cursor-crosshair touch-pan-y"
           style={{ height: HEIGHT }}
         >
+          {gaps(values, why).map(({ from, to, reason }) => (
+            <span
+              key={from}
+              aria-hidden="true"
+              className="absolute inset-y-0 flex items-end justify-center overflow-hidden bg-[#eef0f2] pb-1.5 whitespace-nowrap"
+              style={{ left: `${(from / last) * 100}%`, width: `${((to - from) / last) * 100}%` }}
+            >
+              {to - from >= last * LABEL_SHARE && reason}
+            </span>
+          ))}
           <svg aria-hidden="true" viewBox={`0 0 ${last} ${HEIGHT}`} preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible">
             <g fill="none" className="[&>*]:[vector-effect:non-scaling-stroke]">
               <path d={`M0 0H${last}M0 ${HEIGHT / 2}H${last}`} className="stroke-line" />
