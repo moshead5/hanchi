@@ -419,7 +419,7 @@
       "id": 17,
       "type": "stat",
       "title": "기록 전송",
-      "description": "거래 기록을 다른 곳에 마지막으로 보낸 뒤 지난 시간. 지금 디스크가 고장 나면 이만큼의 거래를 잃는다. 5분마다 보내므로 15분을 넘으면 멈춘 것이다.",
+      "description": "거래 기록을 다른 곳(R2)에 마지막으로 보낸 뒤 지난 시간. 5분마다 보내므로 15분을 넘으면 멈춘 것이다. R2를 연결하지 않으면 \"사용 안 함\"으로 나온다.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -434,12 +434,12 @@
         "defaults": {
           "unit": "s",
           "decimals": 0,
-          "noValue": "기록 없음",
+          "noValue": "사용 안 함",
           "thresholds": {
             "mode": "absolute",
             "steps": [
               {
-                "color": "red",
+                "color": "text",
                 "value": null
               },
               {
