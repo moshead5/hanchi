@@ -11,6 +11,8 @@ hanchi:
     password: ""
   docs:
     public: false
+  monitoring:
+    prometheus-url: ""
   settlement:
     auto: false
   rate-limit:
