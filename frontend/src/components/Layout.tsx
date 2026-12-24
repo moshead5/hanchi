@@ -14,6 +14,7 @@ const MENU = {
     ['/admin/members', '회원 관리'],
     ['/admin/settlements', '정산'],
     ['/admin/audit-logs', '관리 기록'],
+    ['/admin/server-status', '서버 상태'],
     ['/admin/api-docs', 'API 문서'],
   ],
 } as const

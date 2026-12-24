@@ -148,3 +148,18 @@ export interface SettlementDetail {
   feeBalance: number
   diffs: Diff[]
 }
+
+export interface ServerStatus {
+  checkedAt: string
+  startedAt: string
+  databaseUp: boolean
+  /** 모니터링이 꺼져 있으면 traffic과 disk가 null이다. */
+  traffic: {
+    requestsPerMinute: number
+    /** 최근 5분에 요청이 없으면 null */
+    responseTimeMs: number | null
+    errors: number
+    rejected: number
+  } | null
+  disk: { totalBytes: number; usedBytes: number } | null
+}
