@@ -4,6 +4,8 @@ import com.hanchi.common.config.OpenApiConfig;
 import com.hanchi.common.docs.ApiErrors;
 import com.hanchi.common.docs.ApiTags;
 import com.hanchi.common.error.ErrorCode;
+import com.hanchi.ledger.EntryListResponse;
+import com.hanchi.ledger.EntryService;
 import com.hanchi.member.MemberStatus;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -30,9 +32,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class AdminController {
 
     private final AdminService adminService;
+    private final EntryService entryService;
 
-    AdminController(AdminService adminService) {
+    AdminController(AdminService adminService, EntryService entryService) {
         this.adminService = adminService;
+        this.entryService = entryService;
     }
 
     @Operation(summary = "회원 목록", description = "최근 가입한 순서로 나눠서 조회한다. 이름이나 이메일의 일부로 찾을 수 있다.")
@@ -78,11 +82,24 @@ public class AdminController {
         return adminService.changeAccountStatus(adminId(jwt), accountNo, request);
     }
 
-    @Operation(summary = "관리 기록", description = "관리자가 회원과 계좌의 상태를 바꾸거나 정산을 실행하고, 안 맞는 것을 처리한 기록을 최신순으로 나눠서 조회한다.")
+    @Operation(summary = "회원 계좌의 거래 내역",
+            description = "어느 회원의 계좌든 거래를 최신순으로 나눠서 조회한다. 취소할 송금을 찾을 때 쓴다. 상대방 이름은 가운데를 가린다.")
+    @ApiErrors({ErrorCode.INVALID_REQUEST, ErrorCode.ACCOUNT_NOT_FOUND})
+    @GetMapping("/accounts/{accountNo}/entries")
+    public EntryListResponse accountEntries(
+            @Parameter(description = "계좌번호 12자리") @PathVariable String accountNo,
+            @Parameter(description = "이전 응답의 nextCursor. 없으면 최신부터")
+            @RequestParam(required = false) Long cursor,
+            @Parameter(description = "한 번에 받을 건수. 1~50")
+            @RequestParam(defaultValue = "20") @Min(1) @Max(50) int size) {
+        return entryService.listForAdmin(accountNo, cursor, size);
+    }
+
+    @Operation(summary = "관리 기록", description = "관리자가 회원과 계좌의 상태를 바꾸거나 송금을 취소하고, 정산을 실행하거나 안 맞는 것을 처리한 기록을 최신순으로 나눠서 조회한다.")
     @ApiErrors(ErrorCode.INVALID_REQUEST)
     @GetMapping("/audit-logs")
     public AuditLogListResponse auditLogs(
-            @Parameter(description = "이 회원과 그 계좌의 기록만. 없으면 전체")
+            @Parameter(description = "이 회원과 그 계좌의 기록만. 이 회원이 보낸 송금을 취소한 기록도 나온다. 없으면 전체")
             @RequestParam(required = false) Long memberId,
             @Parameter(description = "이전 응답의 nextCursor. 없으면 최신부터")
             @RequestParam(required = false) Long cursor,

@@ -95,12 +95,15 @@ export interface AuditLog {
     | 'ACCOUNT_UNFREEZE'
     | 'SETTLEMENT_RUN'
     | 'DIFF_RESOLVE'
+    | 'TRANSFER_REVERSAL'
   adminId: number
   adminName: string
   /** 정산 기록에는 회원이 없다. */
   memberId: number | null
   memberName: string | null
   accountNo: string | null
+  /** 취소한 송금. 송금 취소가 아니면 null */
+  txNo: string | null
   reason: string
   createdAt: string
 }

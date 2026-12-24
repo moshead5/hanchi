@@ -48,12 +48,13 @@ public class LedgerTransaction {
     @Column(nullable = false)
     private long amount;
 
-    /** 지금은 항상 0이다. 수수료가 있던 때의 거래는 원장을 고치지 않으므로 그 값이 남아 있다. */
+    /** 지금 하는 송금은 항상 0이다. 수수료가 있던 때의 송금과, 그 송금을 취소한 거래에만 값이 있다. */
     @Column(nullable = false)
     private long fee;
 
     private String memo;
 
+    /** 취소한 원래 송금. 취소 거래가 아니면 null */
     private Long originalTxId;
 
     @Column(nullable = false)
@@ -67,6 +68,12 @@ public class LedgerTransaction {
 
     LedgerTransaction(String txNo, TransactionType type, Long fromAccountId, String fromName,
             Long toAccountId, String toName, long amount, String memo, LocalDateTime now) {
+        this(txNo, type, fromAccountId, fromName, toAccountId, toName, amount, 0, memo, null, now);
+    }
+
+    LedgerTransaction(String txNo, TransactionType type, Long fromAccountId, String fromName,
+            Long toAccountId, String toName, long amount, long fee, String memo, Long originalTxId,
+            LocalDateTime now) {
         this.txNo = txNo;
         this.type = type;
         this.fromAccountId = fromAccountId;
@@ -74,8 +81,9 @@ public class LedgerTransaction {
         this.toAccountId = toAccountId;
         this.toName = toName;
         this.amount = amount;
-        this.fee = 0;
+        this.fee = fee;
         this.memo = memo;
+        this.originalTxId = originalTxId;
         this.businessDate = now.toLocalDate();
         this.createdAt = now;
     }
@@ -114,6 +122,10 @@ public class LedgerTransaction {
 
     public long getFee() {
         return fee;
+    }
+
+    public String getMemo() {
+        return memo;
     }
 
     public LocalDateTime getCreatedAt() {

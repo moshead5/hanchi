@@ -19,11 +19,23 @@ public class EntryService {
         this.entryRepository = entryRepository;
     }
 
-    /** 다음 페이지가 있는지 알기 위해 한 건 더 읽는다. */
     @Transactional(readOnly = true)
     public EntryListResponse list(Long memberId, String accountNo, Long cursor, int size) {
         Long accountId = accountRepository.findOwnedId(accountNo, memberId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.ACCOUNT_NOT_FOUND));
+        return page(accountId, cursor, size);
+    }
+
+    /** 주인을 확인하지 않으므로 관리자 API에서만 부른다. */
+    @Transactional(readOnly = true)
+    public EntryListResponse listForAdmin(String accountNo, Long cursor, int size) {
+        Long accountId = accountRepository.findUserAccountId(accountNo)
+                .orElseThrow(() -> new BusinessException(ErrorCode.ACCOUNT_NOT_FOUND));
+        return page(accountId, cursor, size);
+    }
+
+    /** 다음 페이지가 있는지 알기 위해 한 건 더 읽는다. */
+    private EntryListResponse page(Long accountId, Long cursor, int size) {
         List<EntryRow> rows = entryRepository.findPage(
                 accountId, cursor == null ? Long.MAX_VALUE : cursor, Limit.of(size + 1));
 
