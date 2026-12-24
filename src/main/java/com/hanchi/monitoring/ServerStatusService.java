@@ -148,12 +148,13 @@ class ServerStatusService {
     }
 
     /**
-     * increase는 늘어난 양만 세어, 1에서 시작하는 첫 오류를 놓친다. 24시간 안에 새로 생긴 값마다 1을 더한다.
+     * increase는 늘어난 양만 세어, 24시간 안에 새로 생긴 값의 처음 크기를 놓친다. 그 값을 따로 더한다.
+     * 한꺼번에 여러 건이 거절되면 처음부터 1보다 큰 값으로 기록되므로, 새로 생긴 값의 개수를 세면 안 된다.
      * Grafana 화면(hanchi-ops.json)과 같은 식이다.
      */
     private static String countInDay(String labels) {
         String metric = "http_server_requests_seconds_count{" + labels + "}";
         return "(sum(increase(" + metric + "[24h])) or vector(0))"
-                + " + (count(last_over_time(" + metric + "[24h]) unless " + metric + " offset 24h) or vector(0))";
+                + " + (sum(min_over_time(" + metric + "[24h]) unless " + metric + " offset 24h) or vector(0))";
     }
 }

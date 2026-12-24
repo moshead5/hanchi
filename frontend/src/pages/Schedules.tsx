@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api/client'
 import type { Schedule, ScheduleList, ScheduleRun } from '../api/types'
+import { useOnArrival } from '../components/Layout'
 import Modal from '../components/Modal'
 import { Alert, Loading, primary, Rows, secondary } from '../components/ui'
 import { accountNo, day, hourName, seoulHour, time, weekday, won } from '../format'
@@ -12,6 +13,7 @@ const kind = (repeat: Schedule['repeat']) => (repeat === 'MONTHLY' ? '자동이�
 
 export default function Schedules() {
   const { data, error, reload } = useLoad(() => api<ScheduleList>('/api/v1/scheduled-transfers'), [])
+  useOnArrival(reload)
   const [canceling, setCanceling] = useState<Schedule>()
   // 알림은 목록에서 사라진 것과 함께 보이도록, 다시 불러온 뒤에 띄운다.
   const [notice, setNotice] = useState<{ message: string; before: ScheduleList }>()
