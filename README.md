@@ -50,6 +50,10 @@ flowchart TD
 
 ![같은 송금을 두 번 보냈지만 실제 송금은 1건인 화면](docs/images/transfer-replay.png)
 
+**송금 1,000건을 한꺼번에 보내도 합계는 그대로입니다.** 관리자 화면에서 버튼을 누르면 서버가 시연용 계좌로 실제 송금을 보냅니다.
+
+![송금 1,000건을 동시에 보내는 동안 합계의 차이가 0원인 화면](docs/images/transfer-simulation.png)
+
 **잔액이 1원만 달라도 정산이 찾아냅니다.** 시험용 DB에서 한 계좌의 잔액을 일부러 1원 늘린 뒤 정산한 화면입니다.
 
 ![정산이 1원 차이가 나는 계좌를 찾아낸 화면](docs/images/settlement-mismatch.png)
