@@ -10,5 +10,6 @@ public record PolicyProperties(
         long defaultDailyLimit,
         long maxDailyLimit,
         int maxAccountsPerMember,
+        int maxSchedulesPerAccount,
         int holderLookupsPerMinute) {
 }

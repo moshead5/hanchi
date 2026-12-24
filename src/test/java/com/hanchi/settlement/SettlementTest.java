@@ -51,7 +51,7 @@ class SettlementTest extends MoneyTest {
         for (String table : List.of("reconciliation_diff", "account_daily_balance", "daily_settlement",
                 "BATCH_STEP_EXECUTION_CONTEXT", "BATCH_STEP_EXECUTION", "BATCH_JOB_EXECUTION_CONTEXT",
                 "BATCH_JOB_EXECUTION_PARAMS", "BATCH_JOB_EXECUTION", "BATCH_JOB_INSTANCE", "admin_audit_log",
-                "idempotency_key", "ledger_entry",
+                "idempotency_key", "ledger_entry", "scheduled_transfer_run", "scheduled_transfer",
                 // 취소 거래가 원래 거래를 가리키므로 나중 것부터 지운다.
                 "ledger_transaction order by id desc", "account where type = 'USER'")) {
             jdbc.sql("delete from " + table).update();
