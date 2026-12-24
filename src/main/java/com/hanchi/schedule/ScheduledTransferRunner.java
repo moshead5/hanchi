@@ -12,6 +12,7 @@ import com.hanchi.notification.NotificationType;
 import com.hanchi.notification.Notifier;
 import com.hanchi.transfer.TransferService;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import org.slf4j.Logger;
@@ -25,13 +26,15 @@ import org.springframework.transaction.TransactionException;
 /**
  * 보낼 때가 된 예약을 차례로 보낸다. 송금, 회차의 결과, 다음 회차로 넘기는 일을 한 트랜잭션으로 저장한다.
  * 도중에 서버가 죽으면 셋 다 남거나 셋 다 남지 않으므로, 다시 켰을 때 남은 회차만 보내면 빠지거나 두 번 나가지 않는다.
- * 서버가 꺼져 시각을 놓친 회차도 켜지는 대로 보낸다.
+ * 서버가 꺼져 시각을 놓친 회차는 켜지는 대로 보내되, {@link #MAX_DELAY}를 넘겼으면 보내지 않고 실패로 끝낸다.
  */
 @Component
 public class ScheduledTransferRunner {
 
     private static final Logger log = LoggerFactory.getLogger(ScheduledTransferRunner.class);
 
+    /** 이보다 늦으면 회원이 그 사이 직접 보냈을 수 있어, 같은 돈이 두 번 나가지 않게 보내지 않는다. */
+    private static final Duration MAX_DELAY = Duration.ofDays(1);
     private static final DateTimeFormatter OCCURRENCE = DateTimeFormatter.ofPattern("yyyyMMddHH");
 
     private final ScheduledTransferRepository repository;
@@ -110,6 +113,9 @@ public class ScheduledTransferRunner {
         if (!schedule.isWaitingFor(due)) {
             return;
         }
+        if (TimeConfig.now(clock).isAfter(due.scheduledAt().plus(MAX_DELAY))) {
+            throw new BusinessException(ErrorCode.SCHEDULE_MISSED);
+        }
         LedgerTransaction transaction = transferService.transferInCurrentTransaction(due.memberId(), due.toRequest());
         runRepository.save(ScheduledTransferRun.sent(schedule, transaction.getId(), transaction.getCreatedAt()));
         schedule.finishOccurrence();
@@ -134,9 +140,19 @@ public class ScheduledTransferRunner {
         }
         log.info("예약 송금이 실패로 끝났습니다. 예약={}, 이유={}", due.scheduleId(), reason);
         runRepository.save(ScheduledTransferRun.failed(schedule, reason, now));
-        notifySender(schedule, due, NotificationType.SCHEDULE_FAILED, reason,
-                schedule.getRepeatType() == RepeatType.MONTHLY ? "다음 달에는 예정대로 보냅니다." : "다시 보내지 않습니다.", now);
+        notifySender(schedule, due, NotificationType.SCHEDULE_FAILED, reason, afterFailure(schedule, due, reason), now);
         schedule.finishOccurrence();
+    }
+
+    private static String afterFailure(ScheduledTransfer schedule, DueTransfer due, ErrorCode reason) {
+        boolean monthly = schedule.getRepeatType() == RepeatType.MONTHLY;
+        if (reason != ErrorCode.SCHEDULE_MISSED) {
+            return monthly ? "다음 달에는 예정대로 보냅니다." : "다시 보내지 않습니다.";
+        }
+        // 여러 달을 놓치면 알림도 여러 개라 어느 회차인지 알려준다.
+        return "%d월 %d일에 보낼 돈이었습니다. 필요하면 직접 보내 주세요.%s".formatted(
+                due.scheduledAt().getMonthValue(), due.scheduledAt().getDayOfMonth(),
+                monthly ? " 자동이체는 계속됩니다." : "");
     }
 
     private void notifySender(ScheduledTransfer schedule, DueTransfer due, NotificationType type, ErrorCode reason,
