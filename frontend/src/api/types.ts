@@ -54,6 +54,51 @@ export interface TransferResult {
   createdAt: string
 }
 
+export type Repeat = 'ONCE' | 'MONTHLY'
+
+export interface ScheduleRequest extends TransferRequest {
+  repeat: Repeat
+  date: string
+  hour: number
+}
+
+export interface ScheduleResult {
+  scheduleId: number
+  nextRunAt: string
+}
+
+interface ScheduleBase {
+  fromAccountNo: string
+  toAccountNo: string
+  receiverName: string
+  amount: number
+  memo: string | null
+  repeat: Repeat
+}
+
+export interface Schedule extends ScheduleBase {
+  scheduleId: number
+  firstRunAt: string
+  nextRunAt: string
+  /** 잔액이나 한도가 모자라 다시 시도하기를 기다리는 중이 아니면 둘 다 null */
+  retryAt: string | null
+  retryReason: string | null
+}
+
+export interface ScheduleRun extends ScheduleBase {
+  runId: number
+  scheduledAt: string
+  finishedAt: string
+  /** 보냈으면 txNo, 못 보냈으면 failureReason만 있다. */
+  txNo: string | null
+  failureReason: string | null
+}
+
+export interface ScheduleList {
+  schedules: Schedule[]
+  runs: ScheduleRun[]
+}
+
 export interface Tokens {
   accessToken: string
   refreshToken: string

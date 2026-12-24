@@ -7,6 +7,7 @@ const MENU = {
   MEMBER: [
     ['/', '홈'],
     ['/transfer', '송금'],
+    ['/schedules', '예약'],
     ['/history', '거래 내역'],
     ['/me', '마이페이지'],
   ],
