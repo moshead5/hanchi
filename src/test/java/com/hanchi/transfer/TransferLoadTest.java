@@ -50,6 +50,9 @@ class TransferLoadTest extends MoneyTest {
         assertThat(jdbc.sql("select count(*) from ledger_transaction where type = 'TRANSFER'")
                 .query(Integer.class).single()).isEqualTo(TRANSFERS - rejectedCount);
         assertThat(jdbc.sql("select count(*) from account where balance < 0").query(Integer.class).single()).isZero();
+        assertThat(transfersWithoutNotification()).isZero();
+        assertThat(jdbc.sql("select count(*) from notification").query(Integer.class).single())
+                .isEqualTo(TRANSFERS - rejectedCount);
         assertLedgerConsistent();
     }
 }

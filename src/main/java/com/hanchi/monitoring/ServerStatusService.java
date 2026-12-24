@@ -3,6 +3,7 @@ package com.hanchi.monitoring;
 import com.hanchi.common.config.TimeConfig;
 import com.hanchi.monitoring.ServerStatusResponse.Disk;
 import com.hanchi.monitoring.ServerStatusResponse.Traffic;
+import com.hanchi.notification.NotificationController;
 import java.lang.management.ManagementFactory;
 import java.sql.Connection;
 import java.sql.SQLException;
@@ -28,8 +29,9 @@ class ServerStatusService {
 
     private static final Logger log = LoggerFactory.getLogger(ServerStatusService.class);
 
-    /** 이 화면이 스스로 보내는 요청을 세면 접속이 없어도 0이 되지 않는다. */
-    private static final String REQUESTS = "uri=~\"/api/.*\",uri!~\"" + ServerStatusController.PATH + ".*\"";
+    /** 화면이 스스로 되풀이해 보내는 요청을 세면, 사람이 아무것도 하지 않아도 0이 되지 않는다. */
+    private static final String REQUESTS = "uri=~\"/api/.*\",uri!~\"" + ServerStatusController.PATH + ".*\",uri!=\""
+            + NotificationController.UNREAD_PATH + "\"";
 
     static final String APP_SCRAPED = "up{job=\"hanchi\"}";
     static final String REQUESTS_PER_MINUTE = requestsPerMinute(300);
