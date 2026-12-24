@@ -58,6 +58,22 @@ ssh -L 8120:localhost:8120 사용자이름@미니PC주소
 | 디스크 쓰기 1번이 계속 4ms 이상 | 부하 테스트에서 송금이 밀렸던 상태다. [부하 테스트](performance/load-test.md) 참고 |
 | 디스크 사용량 85% 이상 | 오래된 도커 이미지와 로그를 정리한다 |
 
+## 관리자 화면에서 보기
+
+관리자로 로그인해 "서버 상태"를 열면 SSH 없이 요약을 볼 수 있다. 앱과 DB가 정상인지, 1분당 요청, 응답 시간, 오류 수, 디스크 사용량만 나온다. 앱이 Prometheus에서 값을 읽어 관리자에게만 주므로 Grafana와 Prometheus는 지금처럼 밖에 열지 않는다.
+
+배포 파일의 `app` 환경 변수에 `PROMETHEUS_URL`을 넣어야 값이 모두 나온다. 넣지 않으면 앱과 DB의 상태만 나온다. `up -d` 때 앱이 다시 켜지는 동안 잠깐 접속이 안 된다.
+
+```bash
+cd ~/server/hanchi && git pull
+cd ~/server/hanchi-deploy
+cp docker-compose.yml docker-compose.yml.bak
+sed -i '/MANAGEMENT_PORT: "9090"/a\      PROMETHEUS_URL: "http://prometheus:9090"' docker-compose.yml   # 한 번만 실행한다
+docker compose up -d --build
+```
+
+앱이 꺼지면 이 화면도 열리지 않는다. 장애 원인은 Grafana에서 찾는다.
+
 ## 알림을 붙일 때
 
 알림은 아직 없다. 붙일 때 알아 둘 점은 다음과 같다.
