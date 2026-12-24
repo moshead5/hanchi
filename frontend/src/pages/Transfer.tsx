@@ -1,11 +1,11 @@
 import { type FormEvent, useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { api, ApiError, authorized } from '../api/client'
-import type { AccountDetail, TransferRequest, TransferResult } from '../api/types'
+import type { AccountDetail, Repeat, ScheduleRequest, ScheduleResult, TransferRequest, TransferResult } from '../api/types'
 import AccountSelect from '../components/AccountSelect'
 import Ruler from '../components/Ruler'
-import { Alert, chip, Field, Loading, primary, Rows, secondary } from '../components/ui'
-import { accountNo, digits, won } from '../format'
+import { Alert, chip, Field, input, Loading, primary, Rows, secondary } from '../components/ui'
+import { accountNo, digits, fullDay, hourName, isoDay, seoulHour, seoulTime, won } from '../format'
 import { useAccounts } from '../useAccounts'
 import { useLoad } from '../useLoad'
 
@@ -17,7 +17,22 @@ interface Prepared {
   key: string
   holder: string
   body: TransferRequest
+  /** 지금 보내면 없다. */
+  when?: { repeat: Repeat; date: string; hour: number }
 }
+
+interface Form {
+  to: string
+  amount: number
+  memo: string
+  repeat?: Repeat
+  date: string
+  hour: number
+}
+
+const emptyForm = (repeat?: Repeat): Form => ({ to: '', amount: 0, memo: '', repeat, date: isoDay(-1), hour: 9 })
+
+const lastDays = (day: number) => (day > 28 ? ` ${day}일이 없는 달에는 말일에 보냅니다.` : '')
 
 export default function Transfer() {
   const accounts = useAccounts()
@@ -26,14 +41,25 @@ export default function Transfer() {
     async () => (selected ? await api<AccountDetail>(`/api/v1/accounts/${selected.accountNo}`) : undefined),
     [selected?.accountNo],
   )
-  const [form, setForm] = useState({ to: '', amount: 0, memo: '' })
+  // 예약 화면에서 넘어오면 예약을 미리 골라 둔다.
+  const { state } = useLocation()
+  const [form, setForm] = useState(() => emptyForm(state?.repeat))
   const [prepared, setPrepared] = useState<Prepared>()
   const [result, setResult] = useState<TransferResult>()
+  const [scheduled, setScheduled] = useState<ScheduleResult>()
   const holder = useHolder(form.to, selected?.accountNo)
 
-  const step = result ? 2 : prepared ? 1 : 0
+  const step = result || scheduled ? 2 : prepared ? 1 : 0
   const account = detail.data?.accountNo === selected?.accountNo ? detail.data : undefined
   const error = accounts.error ?? detail.error
+  const reset = () => {
+    setForm(emptyForm())
+    setPrepared(undefined)
+    setResult(undefined)
+    setScheduled(undefined)
+    accounts.reload()
+    detail.reload()
+  }
 
   let content
   if (error) {
@@ -63,14 +89,10 @@ export default function Transfer() {
             <Done
               prepared={prepared}
               result={result}
-              onReset={() => {
-                setForm({ to: '', amount: 0, memo: '' })
-                setPrepared(undefined)
-                setResult(undefined)
-                accounts.reload()
-                detail.reload()
-              }}
+              onReset={reset}
             />
+          ) : scheduled && prepared ? (
+            <Scheduled prepared={prepared} result={scheduled} onReset={reset} />
           ) : prepared ? (
             <Confirm
               prepared={prepared}
@@ -80,6 +102,7 @@ export default function Transfer() {
                 detail.reload()
               }}
               onDone={setResult}
+              onScheduled={setScheduled}
             />
           ) : (
             <TransferForm
@@ -100,6 +123,7 @@ export default function Transfer() {
                 setPrepared({
                   key: crypto.randomUUID(),
                   holder: name,
+                  ...(form.repeat ? { when: { repeat: form.repeat, date: form.date, hour: form.hour } } : {}),
                   body: {
                     fromAccountNo: account.accountNo,
                     toAccountNo: form.to,
@@ -119,7 +143,7 @@ export default function Transfer() {
   return (
     <main className="mx-auto flex w-full max-w-290 flex-col gap-8 px-6 pt-8 pb-12">
       <div className="flex flex-wrap items-center justify-between gap-x-7 gap-y-3">
-        <h1 className="text-[34px] leading-tight font-bold">{['송금', '송금 확인', '송금 완료'][step]}</h1>
+        <h1 className="text-[34px] leading-tight font-bold">{(prepared?.when ? ['송금', '예약 확인', '예약 완료'] : ['송금', '송금 확인', '송금 완료'])[step]}</h1>
         <ol aria-label="진행 단계" className="flex gap-4.5 text-[15px]">
           {STEPS.map((name, i) => (
             <li
@@ -165,7 +189,7 @@ function useHolder(to: string, from?: string): Holder {
 interface FormProps {
   accountSelect: React.ReactNode
   account: AccountDetail
-  form: { to: string; amount: number; memo: string }
+  form: Form
   setForm: (form: FormProps['form']) => void
   holder: Holder
   onNext: (holderName: string) => void
@@ -173,13 +197,18 @@ interface FormProps {
 
 function TransferForm({ accountSelect, account, form, setForm, holder, onNext }: FormProps) {
   const { amount } = form
-  const max = Math.max(0, Math.min(account.balance, account.remainingLimit, MAX_TRANSFER))
+  // 예약은 보내는 날의 잔액과 한도로 확인하므로 지금 값으로 막지 않는다.
+  const later = form.repeat !== undefined
+  const max = later ? MAX_TRANSFER : Math.max(0, Math.min(account.balance, account.remainingLimit, MAX_TRANSFER))
   const frozen = account.status === 'FROZEN'
   let problem = ''
   if (frozen) problem = '정지된 계좌라 송금할 수 없습니다.'
   else if (amount > MAX_TRANSFER) problem = `한 번에 ${won(MAX_TRANSFER)}까지 보낼 수 있습니다.`
-  else if (amount > account.remainingLimit) problem = `오늘 남은 한도 ${won(account.remainingLimit)}을 넘었습니다.`
+  else if (!later && amount > account.remainingLimit) problem = `오늘 남은 한도 ${won(account.remainingLimit)}을 넘었습니다.`
   else if (amount > max) problem = `잔액이 부족합니다. 최대 ${won(max)}까지 보낼 수 있습니다.`
+
+  const tooEarly = later && !(Date.parse(seoulTime(form.date, form.hour)) > Date.now())
+  const tooLate = later && form.date > isoDay(-365)
 
   const setAmount = (next: number) => setForm({ ...form, amount: next })
   const picks: [string, number][] = [
@@ -235,7 +264,7 @@ function TransferForm({ accountSelect, account, form, setForm, holder, onNext }:
           <span className="text-[28px] font-semibold">원</span>
         </div>
         <p id="amount-hint" aria-live="polite" className={`text-[15px] ${problem ? 'text-danger' : 'text-mute'}`}>
-          {problem || `수수료 없이 최대 ${won(max)}까지 보낼 수 있습니다.`}
+          {problem || `수수료 없이 ${later ? '한 번에 ' : ''}최대 ${won(max)}까지 보낼 수 있습니다.`}
         </p>
         <div className="flex flex-wrap gap-2 pt-1.5">
           {picks.map(([name, next]) => (
@@ -252,25 +281,115 @@ function TransferForm({ accountSelect, account, form, setForm, holder, onNext }:
         value={form.memo}
         onChange={(e) => setForm({ ...form, memo: e.target.value })}
       />
-      <button type="submit" disabled={!!problem || !amount || !holder.name} className={`${primary} min-h-13 text-[17px]`}>
+      <When form={form} setForm={setForm} problem={tooEarly || tooLate} />
+      <button type="submit" disabled={!!problem || !amount || !holder.name || tooEarly || tooLate} className={`${primary} min-h-13 text-[17px]`}>
         다음
       </button>
     </form>
   )
 }
 
+const WHEN: [string, Repeat | undefined][] = [
+  ['지금', undefined],
+  ['나중에 한 번', 'ONCE'],
+  ['매달 자동으로', 'MONTHLY'],
+]
+
+function When({ form, setForm, problem }: { form: Form; setForm: (form: Form) => void; problem: boolean }) {
+  const { repeat, date, hour } = form
+  const dayOfMonth = Number(date.slice(8))
+  return (
+    <fieldset className="flex flex-col gap-3">
+      <legend className="mb-1.5 text-[15px] font-medium">언제 보낼까요?</legend>
+      <div className="flex flex-wrap gap-2">
+        {WHEN.map(([name, value]) => (
+          <button
+            key={name}
+            type="button"
+            aria-pressed={repeat === value}
+            onClick={() => setForm({ ...form, repeat: value })}
+            className={`${chip} aria-pressed:border-sea aria-pressed:bg-mist aria-pressed:!font-semibold aria-pressed:text-sea`}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
+      {repeat && (
+        <div className="rise flex flex-col gap-1.5">
+          <div className="flex flex-wrap gap-3">
+            <div className="flex min-w-0 flex-[1_1_180px] flex-col gap-1.5">
+              <label htmlFor="date" className="text-[15px] font-medium">
+                {repeat === 'MONTHLY' ? '처음 보낼 날짜' : '보낼 날짜'}
+              </label>
+              <input
+                id="date"
+                type="date"
+                required
+                min={isoDay(0)}
+                max={isoDay(-365)}
+                value={date}
+                onChange={(e) => setForm({ ...form, date: e.target.value })}
+                aria-invalid={problem || undefined}
+                aria-describedby="when-hint"
+                className={input}
+              />
+            </div>
+            <div className="flex min-w-0 flex-[1_1_140px] flex-col gap-1.5">
+              <label htmlFor="hour" className="text-[15px] font-medium">
+                시각
+              </label>
+              <select
+                id="hour"
+                value={hour}
+                onChange={(e) => setForm({ ...form, hour: Number(e.target.value) })}
+                aria-describedby="when-hint"
+                className={input}
+              >
+                {Array.from({ length: 24 }, (_, h) => (
+                  <option key={h} value={h}>
+                    {hourName(h)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+          <p id="when-hint" aria-live="polite" className={`text-[15px] ${problem ? 'text-danger' : 'text-mute'}`}>
+            {problem
+              ? '지금부터 1년 안의 날짜와 시각을 골라 주세요.'
+              : `${repeat === 'MONTHLY' ? `매달 ${dayOfMonth}일에 보냅니다.${lastDays(dayOfMonth)} ` : ''}그때 잔액이나 한도가 모자라면 그날 자정 전까지 1시간마다 다시 시도합니다.`}
+          </p>
+        </div>
+      )}
+    </fieldset>
+  )
+}
+
 const post = ({ key, body }: Prepared) => ({ method: 'POST', body, headers: { 'Idempotency-Key': key } })
 
-function Confirm({ prepared, balance, onBack, onDone }: { prepared: Prepared; balance: number; onBack: () => void; onDone: (r: TransferResult) => void }) {
+interface ConfirmProps {
+  prepared: Prepared
+  balance: number
+  onBack: () => void
+  onDone: (result: TransferResult) => void
+  onScheduled: (result: ScheduleResult) => void
+}
+
+function Confirm({ prepared, balance, onBack, onDone, onScheduled }: ConfirmProps) {
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<ApiError>()
-  const { body, holder } = prepared
+  const { key, body, holder, when } = prepared
 
   async function send() {
     setBusy(true)
     setFailure(undefined)
     try {
-      onDone(await api<TransferResult>('/api/v1/transfers', post(prepared)))
+      if (when) {
+        const schedule: ScheduleRequest = { ...body, ...when }
+        const options = { method: 'POST', body: schedule, headers: { 'Idempotency-Key': key } }
+        onScheduled(await api<ScheduleResult>('/api/v1/scheduled-transfers', options))
+      } else {
+        onDone(await api<TransferResult>('/api/v1/transfers', post(prepared)))
+      }
     } catch (e) {
       setFailure(e as ApiError)
       setBusy(false)
@@ -284,19 +403,21 @@ function Confirm({ prepared, balance, onBack, onDone }: { prepared: Prepared; ba
       <p className="text-[clamp(22px,6vw,28px)] leading-snug font-semibold">
         {holder}님에게
         <br />
-        <strong className="text-[clamp(32px,9vw,46px)] font-bold tracking-tight">{won(body.amount)}</strong>을 보낼까요?
+        <strong className="text-[clamp(32px,9vw,46px)] font-bold tracking-tight">{won(body.amount)}</strong>을 {when ? '예약할까요?' : '보낼까요?'}
       </p>
       <Rows
         items={[
           ['받는 계좌', accountNo(body.toAccountNo)],
-          ['송금 후 잔액', won(balance - body.amount)],
+          when ? ['보낼 때', whenText(when.repeat, seoulTime(when.date, when.hour))] : ['송금 후 잔액', won(balance - body.amount)],
           ['메모', body.memo ?? '없음'],
         ]}
       />
       {failure && (
         <Alert>
           {uncertain
-            ? '송금 결과를 확인하지 못했습니다. 다시 확인을 눌러도 돈은 한 번만 나갑니다.'
+            ? when
+              ? '예약됐는지 확인하지 못했습니다. 다시 확인을 눌러도 한 번만 예약됩니다.'
+              : '송금 결과를 확인하지 못했습니다. 다시 확인을 눌러도 돈은 한 번만 나갑니다.'
             : failure.message}
         </Alert>
       )}
@@ -309,9 +430,43 @@ function Confirm({ prepared, balance, onBack, onDone }: { prepared: Prepared; ba
         )}
         {(!failure || uncertain) && (
           <button type="button" onClick={send} disabled={busy} className={`${primary} min-h-13 flex-[2_1_200px] text-[17px]`}>
-            {busy ? '보내는 중' : uncertain ? '다시 확인' : '보내기'}
+            {busy ? (when ? '예약하는 중' : '보내는 중') : uncertain ? '다시 확인' : when ? '예약하기' : '보내기'}
           </button>
         )}
+      </div>
+    </div>
+  )
+}
+
+function whenText(repeat: Repeat, iso: string) {
+  const at = hourName(seoulHour(iso))
+  return repeat === 'MONTHLY' ? `${fullDay(iso)}부터 매달, ${at}` : `${fullDay(iso)} ${at}`
+}
+
+function Scheduled({ prepared, result, onReset }: { prepared: Prepared; result: ScheduleResult; onReset: () => void }) {
+  const { body, holder, when } = prepared
+  return (
+    <div className="flex flex-col gap-6">
+      <p role="status" className="rise text-[clamp(22px,6vw,28px)] leading-snug font-semibold">
+        {holder}님에게
+        <br />
+        <strong className="text-[clamp(32px,9vw,46px)] font-bold tracking-tight">{won(body.amount)}</strong>을 예약했습니다
+      </p>
+      <Rows
+        items={[
+          ['보낼 때', whenText(when!.repeat, result.nextRunAt)],
+          ['받는 계좌', accountNo(body.toAccountNo)],
+          ['메모', body.memo ?? '없음'],
+        ]}
+      />
+      <p className="text-mute">보내기 전까지는 돈이 나가지 않고, 예약 화면에서 언제든 취소할 수 있습니다.</p>
+      <div className="flex flex-wrap gap-3">
+        <Link to="/schedules" className={`${primary} min-h-13 flex-[1_1_160px] text-[17px]`}>
+          예약 보기
+        </Link>
+        <button type="button" onClick={onReset} className={`${secondary} min-h-13 flex-[1_1_160px] text-[17px]`}>
+          새 송금
+        </button>
       </div>
     </div>
   )
