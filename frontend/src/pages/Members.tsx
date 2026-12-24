@@ -1,12 +1,14 @@
-import { type FormEvent, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { api } from '../api/client'
 import type { AccountStatus, MemberDetail, MemberPage, MemberStatus } from '../api/types'
+import AccountEntries from '../components/AccountEntries'
 import AdminTitle from '../components/AdminTitle'
 import AuditList from '../components/AuditList'
 import Modal from '../components/Modal'
+import ReasonForm from '../components/ReasonForm'
 import Split, { reveal, splitItem } from '../components/Split'
-import { Alert, chip, Field, Loading, primary, Rows, secondary } from '../components/ui'
+import { Alert, chip, Field, Loading, Rows, secondary } from '../components/ui'
 import { accountNo, fullDay, won } from '../format'
 import { useLoad } from '../useLoad'
 import { usePages } from '../usePages'
@@ -45,7 +47,7 @@ export default function Members() {
 
   return (
     <>
-      <AdminTitle title="회원 관리" about="회원과 계좌를 확인하고, 문제가 있으면 잠그거나 정지합니다. 바꾼 내용은 관리 기록에 남습니다." />
+      <AdminTitle title="회원 관리" about="회원과 계좌를 확인하고, 문제가 있으면 잠그거나 정지하고, 잘못된 송금을 취소합니다. 바꾼 내용은 관리 기록에 남습니다." />
       <Split
         listLabel="회원 목록"
         detailLabel="회원 상세"
@@ -123,6 +125,11 @@ export default function Members() {
               select(selected)
               if (status) setChanged((old) => ({ ...old, [selected]: status }))
             }}
+            onMoneyMoved={() => {
+              // 보낸 회원과 받은 회원의 잔액이 모두 바뀌므로 목록도 다시 불러온다.
+              select(selected)
+              reload()
+            }}
           />
         )}
       </Split>
@@ -187,11 +194,19 @@ function accountChange(no: string, status: AccountStatus): Change {
       }
 }
 
-function Detail({ memberId, onChanged }: { memberId: number; onChanged: (status?: MemberStatus) => void }) {
+interface DetailProps {
+  memberId: number
+  onChanged: (status?: MemberStatus) => void
+  onMoneyMoved: () => void
+}
+
+function Detail({ memberId, onChanged, onMoneyMoved }: DetailProps) {
   const { data: member, error, reload } = useLoad(() => api<MemberDetail>(`/api/v1/admin/members/${memberId}`), [memberId])
   const [change, setChange] = useState<Change>()
   const [notice, setNotice] = useState<{ message: string; before: typeof member }>()
   const [version, setVersion] = useState(0)
+  // 거래를 펼쳐 놓은 계좌
+  const [opened, setOpened] = useState<string>()
 
   if (!member) return error ? <Alert onRetry={reload}>{error}</Alert> : <Loading />
   const locked = member.status === 'LOCKED'
@@ -247,26 +262,51 @@ function Detail({ memberId, onChanged }: { memberId: number; onChanged: (status?
         {member.accounts.length === 0 && <p className="border-t border-line py-4 text-mute">만든 계좌가 없습니다.</p>}
         <ul>
           {member.accounts.map((a) => (
-            <li key={a.accountNo} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-line py-3">
-              <div>
-                <p className="font-medium tabular-nums">
-                  {accountNo(a.accountNo)}
-                  {a.status === 'FROZEN' && <strong className="ml-2.5 text-[15px] text-coral">정지</strong>}
-                </p>
-                <p className="text-sm text-mute">1일 송금 한도 {won(a.dailyLimit)}</p>
+            <li key={a.accountNo} className="border-t border-line py-3">
+              <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+                <div>
+                  <p className="font-medium tabular-nums">
+                    {accountNo(a.accountNo)}
+                    {a.status === 'FROZEN' && <strong className="ml-2.5 text-[15px] text-coral">정지</strong>}
+                  </p>
+                  <p className="text-sm text-mute">1일 송금 한도 {won(a.dailyLimit)}</p>
+                </div>
+                <div className="flex grow items-center justify-end gap-4">
+                  <span className="font-semibold tabular-nums">{won(a.balance)}</span>
+                  <button
+                    type="button"
+                    aria-expanded={opened === a.accountNo}
+                    aria-label={`계좌 ${accountNo(a.accountNo)} 거래 보기`}
+                    onClick={() => setOpened(opened === a.accountNo ? undefined : a.accountNo)}
+                    className={chip}
+                  >
+                    {opened === a.accountNo ? '거래 접기' : '거래 보기'}
+                  </button>
+                  <button
+                    type="button"
+                    aria-haspopup="dialog"
+                    aria-label={`계좌 ${accountNo(a.accountNo)} ${a.status === 'FROZEN' ? '정지 풀기' : '정지하기'}`}
+                    onClick={() => ask(accountChange(a.accountNo, a.status))}
+                    className={`${chip} min-w-24`}
+                  >
+                    {a.status === 'FROZEN' ? '정지 풀기' : '정지하기'}
+                  </button>
+                </div>
               </div>
-              <div className="flex grow items-center justify-end gap-4">
-                <span className="font-semibold tabular-nums">{won(a.balance)}</span>
-                <button
-                  type="button"
-                  aria-haspopup="dialog"
-                  aria-label={`계좌 ${accountNo(a.accountNo)} ${a.status === 'FROZEN' ? '정지 풀기' : '정지하기'}`}
-                  onClick={() => ask(accountChange(a.accountNo, a.status))}
-                  className={`${chip} min-w-24`}
-                >
-                  {a.status === 'FROZEN' ? '정지 풀기' : '정지하기'}
-                </button>
-              </div>
+              {opened === a.accountNo && (
+                <div className="mt-3">
+                  <AccountEntries
+                    accountNo={a.accountNo}
+                    owner={member.name}
+                    onCanceled={() => {
+                      setNotice(undefined)
+                      setVersion((v) => v + 1)
+                      reload()
+                      onMoneyMoved()
+                    }}
+                  />
+                </div>
+              )}
             </li>
           ))}
         </ul>
@@ -279,41 +319,19 @@ function Detail({ memberId, onChanged }: { memberId: number; onChanged: (status?
 
       {change && (
         <Modal title={change.title} onClose={() => setChange(undefined)}>
-          <ReasonForm change={change} onDone={() => done(change)} onCancel={() => setChange(undefined)} />
+          <ReasonForm
+            submit={change.submit}
+            blocking={change.blocking}
+            onSubmit={async (reason) => {
+              await api(change.path, { method: 'PATCH', body: { status: change.status, reason } })
+              done(change)
+            }}
+            onClose={() => setChange(undefined)}
+          >
+            <p>{change.effect}</p>
+          </ReasonForm>
         </Modal>
       )}
     </>
-  )
-}
-
-function ReasonForm({ change, onDone, onCancel }: { change: Change; onDone: () => void; onCancel: () => void }) {
-  const [reason, setReason] = useState('')
-  const [state, setState] = useState({ busy: false, error: '' })
-
-  async function submit(event: FormEvent) {
-    event.preventDefault()
-    setState({ busy: true, error: '' })
-    try {
-      await api(change.path, { method: 'PATCH', body: { status: change.status, reason: reason.trim() } })
-      onDone()
-    } catch (e) {
-      setState({ busy: false, error: (e as Error).message })
-    }
-  }
-
-  return (
-    <form onSubmit={submit} className="flex flex-col gap-4">
-      <p>{change.effect}</p>
-      <Field id="reason" label="이유" maxLength={200} autoComplete="off" required hint="관리 기록에 남습니다. 200자까지 쓸 수 있습니다." value={reason} onChange={(e) => setReason(e.target.value)} />
-      {state.error && <Alert>{state.error}</Alert>}
-      <div className="flex flex-wrap gap-2.5">
-        <button type="submit" disabled={state.busy || !reason.trim()} className={`${primary} ${change.blocking ? '!bg-coral' : ''}`}>
-          {state.busy ? '바꾸는 중' : change.submit}
-        </button>
-        <button type="button" onClick={onCancel} className={secondary}>
-          취소
-        </button>
-      </div>
-    </form>
   )
 }

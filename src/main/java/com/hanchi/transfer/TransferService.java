@@ -15,6 +15,7 @@ import com.hanchi.common.idempotency.IdempotentResult;
 import com.hanchi.ledger.Ledger;
 import com.hanchi.ledger.LedgerTransaction;
 import com.hanchi.ledger.LedgerTransactionRepository;
+import com.hanchi.ledger.TransactionType;
 import com.hanchi.member.MemberService;
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -125,9 +126,12 @@ public class TransferService {
             throw new BusinessException(ErrorCode.TRANSACTION_NOT_FOUND);
         }
 
+        // 수수료는 보낸 사람만 냈다. 취소 거래에서는 돌려받는 쪽이 그 사람이다.
+        boolean reversal = transaction.getType() == TransactionType.REVERSAL;
+        boolean paidFee = memberId.equals(reversal ? toMemberId : fromMemberId);
         String counterpartyName = NameMasker.mask(sent ? transaction.getToName() : transaction.getFromName());
         return new TransactionResponse(transaction.getTxNo(), transaction.getType(), transaction.getAmount(),
-                sent ? transaction.getFee() : 0, sent ? TransferDirection.OUT : TransferDirection.IN,
+                paidFee ? transaction.getFee() : 0, sent ? TransferDirection.OUT : TransferDirection.IN,
                 counterpartyName, transactionRepository.existsByOriginalTxId(transaction.getId()),
                 TimeConfig.toOffset(transaction.getCreatedAt()));
     }

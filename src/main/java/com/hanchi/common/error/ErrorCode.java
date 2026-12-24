@@ -26,6 +26,8 @@ public enum ErrorCode {
     ACCOUNT_FROZEN(HttpStatus.CONFLICT, "정지된 계좌입니다."),
     INSUFFICIENT_BALANCE(HttpStatus.CONFLICT, "잔액이 부족합니다."),
     DAILY_LIMIT_EXCEEDED(HttpStatus.CONFLICT, "1일 송금 한도를 넘었습니다."),
+    NOT_REVERSIBLE(HttpStatus.CONFLICT, "송금만 취소할 수 있습니다."),
+    ALREADY_REVERSED(HttpStatus.CONFLICT, "이미 취소된 송금입니다."),
     PREVIOUS_DAY_NOT_SETTLED(HttpStatus.CONFLICT, "전날 정산이 끝나지 않았습니다."),
     SETTLEMENT_RUNNING(HttpStatus.CONFLICT, "정산이 진행 중입니다."),
     SETTLEMENT_COMPLETED(HttpStatus.CONFLICT, "이미 끝난 정산입니다."),

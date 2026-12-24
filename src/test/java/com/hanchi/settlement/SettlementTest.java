@@ -10,6 +10,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.hanchi.MoneyTest;
 import com.hanchi.auth.LoginRequest;
 import com.hanchi.member.SignUpRequest;
+import com.hanchi.transfer.ReversalService;
+import com.hanchi.transfer.ReverseTransferRequest;
 import com.hanchi.transfer.TransferRequest;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -38,6 +40,9 @@ class SettlementTest extends MoneyTest {
     SettlementRunner runner;
 
     @Autowired
+    ReversalService reversalService;
+
+    @Autowired
     TransactionTemplate transaction;
 
     /** 정산은 DB 전체를 다루므로 다른 테스트가 남긴 데이터를 지우고 시작한다. */
@@ -46,7 +51,9 @@ class SettlementTest extends MoneyTest {
         for (String table : List.of("reconciliation_diff", "account_daily_balance", "daily_settlement",
                 "BATCH_STEP_EXECUTION_CONTEXT", "BATCH_STEP_EXECUTION", "BATCH_JOB_EXECUTION_CONTEXT",
                 "BATCH_JOB_EXECUTION_PARAMS", "BATCH_JOB_EXECUTION", "BATCH_JOB_INSTANCE", "admin_audit_log",
-                "idempotency_key", "ledger_entry", "ledger_transaction", "account where type = 'USER'")) {
+                "idempotency_key", "ledger_entry",
+                // 취소 거래가 원래 거래를 가리키므로 나중 것부터 지운다.
+                "ledger_transaction order by id desc", "account where type = 'USER'")) {
             jdbc.sql("delete from " + table).update();
         }
     }
@@ -81,6 +88,32 @@ class SettlementTest extends MoneyTest {
         runner.settlePending();
         assertThat(jdbc.sql("select count(*) from BATCH_JOB_EXECUTION").query(Long.class).single())
                 .as("끝난 날은 다시 실행하지 않는다").isEqualTo(3);
+    }
+
+    @Test
+    @DisplayName("다음 날 취소해도 보낸 날의 정산은 그대로고, 취소한 날에 반대로 기록되어 돈이 맞는다")
+    void settleReversal() {
+        User a = user("김한치", 100_000);
+        User b = user("박문어", 0);
+        String txNo = transferService.transfer(a.id(), newKey(),
+                new TransferRequest(a.accountNo(), b.accountNo(), 30_000L, null)).response().txNo();
+        addOldFee(txNo, a);
+        moveTodayTo(DAY2);
+        reversalService.reverse(admin().id(), txNo, new ReverseTransferRequest("테스트 사유"));
+        moveTodayTo(DAY3);
+
+        runner.settlePending();
+
+        assertThat(diffs()).isEmpty();
+        assertThat(statuses()).containsExactly(DAY2 + " COMPLETED", DAY3 + " COMPLETED");
+        assertThat(closings(DAY2)).containsExactly(
+                "SYSTEM_CASH 0 100000 0 100000", "SYSTEM_FEE 0 0 500 500", "USER 0 30500 100000 69500", "USER 0 0 30000 30000");
+        assertThat(closings(DAY3)).containsExactly(
+                "SYSTEM_CASH 100000 0 0 100000", "SYSTEM_FEE 500 500 0 0", "USER 69500 0 30500 100000", "USER 30000 30000 0 0");
+        assertThat(jdbc.sql("""
+                select concat_ws(' ', transfer_count, transfer_amount, reversal_amount, fee_amount, debit_total, credit_total)
+                from daily_settlement where business_date = ?""").param(DAY3).query(String.class).single())
+                .isEqualTo("0 0 30000 -500 30500 30500");
     }
 
     @Test

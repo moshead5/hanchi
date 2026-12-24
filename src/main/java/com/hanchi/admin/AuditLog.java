@@ -37,6 +37,9 @@ class AuditLog {
     /** 회원을 바꿨으면 null */
     private Long accountId;
 
+    /** 취소한 송금. 송금 취소가 아니면 null */
+    private Long transactionId;
+
     @Column(nullable = false)
     private String reason;
 
@@ -46,11 +49,13 @@ class AuditLog {
     protected AuditLog() {
     }
 
-    AuditLog(Long adminId, AuditAction action, Long memberId, Long accountId, String reason, LocalDateTime now) {
+    AuditLog(Long adminId, AuditAction action, Long memberId, Long accountId, Long transactionId, String reason,
+            LocalDateTime now) {
         this.adminId = adminId;
         this.action = action;
         this.memberId = memberId;
         this.accountId = accountId;
+        this.transactionId = transactionId;
         this.reason = reason;
         this.createdAt = now;
     }

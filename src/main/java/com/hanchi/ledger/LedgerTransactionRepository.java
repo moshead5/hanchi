@@ -7,7 +7,12 @@ import org.springframework.data.jpa.repository.Query;
 
 public interface LedgerTransactionRepository extends JpaRepository<LedgerTransaction, Long> {
 
-    Optional<LedgerTransaction> findByTxNo(String txNo);
+    /** 거래번호 열은 ASCII라서 한글이 섞인 값으로 조회하면 DB 오류가 난다. 형식이 다르면 없는 거래로 본다. */
+    default Optional<LedgerTransaction> findByTxNo(String txNo) {
+        return Ulid.isValid(txNo) ? findOneByTxNo(txNo) : Optional.empty();
+    }
+
+    Optional<LedgerTransaction> findOneByTxNo(String txNo);
 
     boolean existsByOriginalTxId(Long originalTxId);
 
