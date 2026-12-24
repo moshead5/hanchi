@@ -10,6 +10,7 @@ import ReasonForm from '../components/ReasonForm'
 import Split, { reveal, splitItem } from '../components/Split'
 import { Alert, chip, Field, Loading, Rows, secondary } from '../components/ui'
 import { accountNo, fullDay, won } from '../format'
+import { useTrial } from '../session'
 import { useLoad } from '../useLoad'
 import { usePages } from '../usePages'
 
@@ -54,7 +55,7 @@ export default function Members() {
         detailRef={detail}
         top={
           <>
-            <Field id="q" type="search" label="이름이나 이메일로 찾기" placeholder="예: 김성원" maxLength={100} value={typed} onChange={(e) => setTyped(e.target.value)} />
+            <Field id="q" type="search" label="이름이나 이메일로 찾기" placeholder="예: 김한치" maxLength={100} value={typed} onChange={(e) => setTyped(e.target.value)} />
             <div role="group" aria-label="상태" className="mt-3 mb-4 flex gap-2">
               {FILTERS.map(([name, value]) => (
                 <button
@@ -203,6 +204,7 @@ interface DetailProps {
 function Detail({ memberId, onChanged, onMoneyMoved }: DetailProps) {
   const { data: member, error, reload } = useLoad(() => api<MemberDetail>(`/api/v1/admin/members/${memberId}`), [memberId])
   const [change, setChange] = useState<Change>()
+  const trial = !!useTrial()
   const [notice, setNotice] = useState<{ message: string; before: typeof member }>()
   const [version, setVersion] = useState(0)
   // 거래를 펼쳐 놓은 계좌
@@ -237,7 +239,7 @@ function Detail({ memberId, onChanged, onMoneyMoved }: DetailProps) {
           {member.role === 'ADMIN' ? (
             <p className="text-[15px] text-mute">관리자는 잠글 수 없습니다.</p>
           ) : (
-            <button type="button" aria-haspopup="dialog" onClick={() => ask(memberChange(member))} className={secondary}>
+            <button type="button" aria-haspopup="dialog" disabled={trial} onClick={() => ask(memberChange(member))} className={secondary}>
               {locked ? '잠금 풀기' : '회원 잠그기'}
             </button>
           )}
@@ -286,6 +288,7 @@ function Detail({ memberId, onChanged, onMoneyMoved }: DetailProps) {
                     type="button"
                     aria-haspopup="dialog"
                     aria-label={`계좌 ${accountNo(a.accountNo)} ${a.status === 'FROZEN' ? '정지 풀기' : '정지하기'}`}
+                    disabled={trial}
                     onClick={() => ask(accountChange(a.accountNo, a.status))}
                     className={`${chip} min-w-24`}
                   >

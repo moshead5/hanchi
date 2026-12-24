@@ -31,6 +31,13 @@ public record DiffResponse(
         @Schema(description = "처리 시각. 아직이면 null", example = "2027-01-10T09:12:00+09:00")
         OffsetDateTime resolvedAt) {
 
+    /** 가입한 회원의 계좌일 수 있으므로 가운데를 가리고, 관리자가 직접 쓴 글은 보여주지 않는다. */
+    DiffResponse forTrial() {
+        String masked = accountNo == null ? null : accountNo.substring(0, 4) + "****" + accountNo.substring(8);
+        return new DiffResponse(id, checkType, masked, txNo, expected, actual,
+                resolution == null ? null : "처리 내용은 체험에서 보이지 않습니다.", resolvedAt);
+    }
+
     static DiffResponse from(DiffRow row) {
         return new DiffResponse(row.id(), row.checkType(), row.accountNo(), row.txNo(), row.expected(), row.actual(),
                 row.resolution(), row.resolvedAt() == null ? null : TimeConfig.toOffset(row.resolvedAt()));

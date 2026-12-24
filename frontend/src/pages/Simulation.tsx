@@ -5,6 +5,7 @@ import AdminTitle from '../components/AdminTitle'
 import TransferCircle, { sum } from '../components/TransferCircle'
 import { Alert, Loading, secondary } from '../components/ui'
 import { day, time, won } from '../format'
+import { useTrial } from '../session'
 import { useLoad } from '../useLoad'
 
 const PATH = '/api/v1/admin/transfer-simulation'
@@ -21,6 +22,7 @@ export default function Simulation() {
   const [play, setPlay] = useState<'live' | 'replay'>()
   /** 그림에 보여준 송금 수 */
   const [drawn, setDrawn] = useState(0)
+  const trial = !!useTrial()
   const running = data?.status === 'RUNNING'
 
   useEffect(() => {
@@ -42,6 +44,8 @@ export default function Simulation() {
     }
     reload()
   }
+
+  if (trial && data?.status === 'READY') return <Example />
 
   if (!data) {
     return (
@@ -80,7 +84,9 @@ export default function Simulation() {
                   ? '서버가 보냈던 송금을 끝난 순서대로 다시 보여줍니다.'
                   : busy
                     ? `서버가 지금 ${data.concurrency}건씩 동시에 보내고 있습니다.`
-                    : `누르면 서버가 시연용 계좌 20개로 실제 송금을 ${data.concurrency}건씩 동시에 보냅니다.`}
+                    : trial
+                      ? `서버가 시연용 계좌 20개로 실제 송금을 ${data.concurrency}건씩 동시에 보낸 결과입니다.`
+                      : `누르면 서버가 시연용 계좌 20개로 실제 송금을 ${data.concurrency}건씩 동시에 보냅니다.`}
               </p>
             </div>
             <div>
@@ -107,9 +113,11 @@ export default function Simulation() {
               <Alert>도중에 멈췄습니다. 시연용 계좌가 잠기거나 정지되지 않았는지 확인하고 다시 눌러 주세요.</Alert>
             )}
             <div className="flex flex-wrap gap-2.5">
-              <button type="button" onClick={start} disabled={starting.busy || busy} className={`${secondary} grow`}>
-                {busy && play !== 'replay' ? '보내는 중' : `${count(data.total)} ${result ? '새로 ' : ''}보내기`}
-              </button>
+              {!trial && (
+                <button type="button" onClick={start} disabled={starting.busy || busy} className={`${secondary} grow`}>
+                  {busy && play !== 'replay' ? '보내는 중' : `${count(data.total)} ${result ? '새로 ' : ''}보내기`}
+                </button>
+              )}
               {result && !busy && !still() && (
                 <button
                   type="button"
@@ -130,6 +138,23 @@ export default function Simulation() {
     </>
   )
 }
+
+/** 체험에서는 새로 보낼 수 없으므로, 서버를 켠 뒤 관리자가 보낸 적이 없으면 예전 결과를 그림으로 보여준다. */
+const Example = () => (
+  <>
+    <Title />
+    <main className="mx-auto w-full max-w-290 px-6 pt-8 pb-14">
+      <p className="mb-5">
+        누르면 실제 거래 1,000건이 장부에 남아 지울 수 없으므로, 보내기는 관리자만 할 수 있습니다. 아래는 예전에 관리자가 실행한 화면입니다.
+      </p>
+      <img
+        src="/transfer-simulation.png"
+        alt="송금 1,000건을 동시에 보내는 동안 합계의 차이가 0원인 화면"
+        className="w-full border border-line"
+      />
+    </main>
+  </>
+)
 
 const Title = () => (
   <AdminTitle title="동시 송금" about="송금이 한꺼번에 몰려도 돈이 1원도 틀리지 않는지 직접 눌러서 확인합니다." />

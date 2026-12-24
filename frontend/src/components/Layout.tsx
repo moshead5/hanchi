@@ -5,6 +5,7 @@ import type { Me } from '../api/types'
 import { useLoad } from '../useLoad'
 import { MAX_UNREAD, useUnread } from '../useUnread'
 import NewNotification from './NewNotification'
+import TrialBar from './TrialBar'
 
 const MENU = {
   MEMBER: [
@@ -81,7 +82,7 @@ function Bell({ count }: { count: number }) {
 }
 
 export default function Layout({ session }: { session: Session }) {
-  const me = useLoad(loadMe, [session.email])
+  const me = useLoad(loadMe, [session.email, session.role])
   const member = session.role === 'MEMBER'
   const unread = useUnread(member)
   const { pathname } = useLocation()
@@ -109,7 +110,7 @@ export default function Layout({ session }: { session: Session }) {
           <div className="flex min-w-0 items-center gap-4 text-[15px] max-sm:ml-auto">
             {member && <Bell count={unread.count} />}
             {!member ? (
-              <span className="truncate font-semibold">관리자</span>
+              <span className="truncate font-semibold">{session.trial ? '관리자 체험' : '관리자'}</span>
             ) : (
               myName && (
                 <Link to="/me" title="마이페이지" className="truncate py-2.5 font-semibold">
@@ -118,11 +119,12 @@ export default function Layout({ session }: { session: Session }) {
               )
             )}
             <button type="button" onClick={() => void logout()} className="min-h-11 shrink-0 text-mute">
-              로그아웃
+              {session.trial ? '체험 끝내기' : '로그아웃'}
             </button>
           </div>
         </div>
       </header>
+      {session.trial && <TrialBar role={session.role} />}
       <Outlet context={{ me, unread } satisfies Shared} />
       {member && pathname !== '/notifications' && <NewNotification notification={unread.fresh} onClose={unread.dismiss} />}
       <footer className="mt-auto border-t border-line lg:group-has-data-split:hidden">

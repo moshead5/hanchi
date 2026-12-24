@@ -6,6 +6,7 @@ import { useOnArrival } from '../components/Layout'
 import Modal from '../components/Modal'
 import { Alert, Loading, primary, Rows, secondary } from '../components/ui'
 import { accountNo, day, hourName, seoulHour, time, weekday, won } from '../format'
+import { useTrial } from '../session'
 import { useLoad } from '../useLoad'
 
 const dayAndHour = (iso: string) => `${weekday(iso)} ${hourName(seoulHour(iso))}`
@@ -14,6 +15,7 @@ const kind = (repeat: Schedule['repeat']) => (repeat === 'MONTHLY' ? '자동이�
 export default function Schedules() {
   const { data, error, reload } = useLoad(() => api<ScheduleList>('/api/v1/scheduled-transfers'), [])
   useOnArrival(reload)
+  const trial = !!useTrial()
   const [canceling, setCanceling] = useState<Schedule>()
   // 알림은 목록에서 사라진 것과 함께 보이도록, 다시 불러온 뒤에 띄운다.
   const [notice, setNotice] = useState<{ message: string; before: ScheduleList }>()
@@ -22,9 +24,13 @@ export default function Schedules() {
     <main className="mx-auto flex w-full max-w-290 flex-col gap-8 px-6 pt-8 pb-12">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-[34px] leading-tight font-bold">예약 송금과 자동이체</h1>
-        <Link to="/transfer" state={{ repeat: 'ONCE' }} className={primary}>
-          새로 예약하기
-        </Link>
+        {trial ? (
+          <p className="text-mute">체험에서는 예약할 수 없습니다. 회원가입하면 해 볼 수 있습니다.</p>
+        ) : (
+          <Link to="/transfer" state={{ repeat: 'ONCE' }} className={primary}>
+            새로 예약하기
+          </Link>
+        )}
       </div>
       {error && <Alert onRetry={reload}>{error}</Alert>}
       {!data && !error && <Loading />}
@@ -39,12 +45,12 @@ export default function Schedules() {
             </div>
             {data.schedules.length === 0 && (
               <p className="border-t border-line py-6 text-mute">
-                보낼 예정이 없습니다. 송금 화면의 “언제 보낼까요?”에서 예약할 수 있습니다.
+                보낼 예정이 없습니다.{!trial && ' 송금 화면의 “언제 보낼까요?”에서 예약할 수 있습니다.'}
               </p>
             )}
             <ul>
               {data.schedules.map((schedule) => (
-                <Item key={schedule.scheduleId} schedule={schedule} onCancel={() => setCanceling(schedule)} />
+                <Item key={schedule.scheduleId} schedule={schedule} onCancel={trial ? undefined : () => setCanceling(schedule)} />
               ))}
             </ul>
           </section>
@@ -76,7 +82,7 @@ export default function Schedules() {
   )
 }
 
-function Item({ schedule, onCancel }: { schedule: Schedule; onCancel: () => void }) {
+function Item({ schedule, onCancel }: { schedule: Schedule; onCancel?: () => void }) {
   const { repeat, receiverName, amount, memo, firstRunAt, nextRunAt, retryAt, retryReason } = schedule
   const dayOfMonth = Number(new Date(Date.parse(firstRunAt) + 9 * 3_600_000).toISOString().slice(8, 10))
   return (
@@ -88,7 +94,7 @@ function Item({ schedule, onCancel }: { schedule: Schedule; onCancel: () => void
           </p>
           <p className="text-xl font-bold tabular-nums">{won(amount)}</p>
         </div>
-        <button type="button" aria-haspopup="dialog" onClick={onCancel} className={`${secondary} !min-h-11 !px-4`}>
+        <button type="button" aria-haspopup="dialog" disabled={!onCancel} onClick={onCancel} className={`${secondary} !min-h-11 !px-4`}>
           예약 취소
         </button>
       </div>

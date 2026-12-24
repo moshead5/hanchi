@@ -1,6 +1,8 @@
 package com.hanchi.member;
 
 import jakarta.persistence.LockModeType;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -24,4 +26,7 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
     Optional<String> findName(Long id);
 
     Optional<Member> findByEmail(String email);
+
+    @Query("select m.id from Member m where m.email in :emails order by m.id")
+    List<Long> findIdsByEmailIn(Collection<String> emails);
 }

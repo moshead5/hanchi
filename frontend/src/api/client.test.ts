@@ -6,7 +6,7 @@ vi.stubGlobal('sessionStorage', {
   setItem: (k: string, v: string) => store.set(k, v),
   removeItem: (k: string) => store.delete(k),
 })
-const { api, ApiError, changePassword, getSession, logout, setSession } = await import('./client')
+const { api, ApiError, changePassword, getSession, logout, setSession, startTrial } = await import('./client')
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status })
 const tokenOf = (init?: RequestInit) => (init?.headers as Record<string, string>).Authorization
@@ -91,5 +91,40 @@ describe('api', () => {
     server(() => json(200, { accessToken: 'new', refreshToken: 'r2', expiresIn: 900 }))
     await changePassword('old-password', 'new-password')
     expect(getSession()).toEqual({ email: 'a@example.com', role: 'MEMBER', accessToken: 'new', refreshToken: 'r2' })
+  })
+})
+
+describe('체험', () => {
+  const token = (role: string) => `h.${btoa(JSON.stringify({ role }))}.s`
+
+  it('관리자 체험은 관리자 화면으로 들어가고, 재발급 토큰을 갖지 않는다', async () => {
+    server((path, init) => {
+      expect(path).toBe('/api/v1/auth/trial')
+      expect(JSON.parse(init!.body as string)).toEqual({ role: 'ADMIN' })
+      return json(200, { accessToken: token('TRIAL_ADMIN'), expiresIn: 3600, receiverAccountNo: '1' })
+    })
+    await startTrial('ADMIN')
+    expect(getSession()).toMatchObject({ role: 'ADMIN', trial: { receiver: '1' } })
+    expect(getSession()?.refreshToken).toBeUndefined()
+  })
+
+  it('시간이 끝나면 재발급을 요청하지 않고 로그인 화면으로 돌아간다', async () => {
+    setSession({ email: '체험', role: 'MEMBER', accessToken: token('TRIAL_MEMBER'), trial: { receiver: null } })
+    server(() => json(401, { code: 'UNAUTHORIZED' }))
+    await expect(api('/a')).rejects.toMatchObject({ status: 401 })
+    expect(refreshCalls).toBe(0)
+    expect(getSession()).toBeNull()
+  })
+
+  it('끝낼 때 서버에 로그아웃을 요청하지 않는다', async () => {
+    setSession({ email: '체험', role: 'MEMBER', accessToken: token('TRIAL_MEMBER'), trial: { receiver: null } })
+    const paths: string[] = []
+    server((path) => {
+      paths.push(path)
+      return json(204, undefined)
+    })
+    await logout()
+    expect(paths).toEqual([])
+    expect(getSession()).toBeNull()
   })
 })

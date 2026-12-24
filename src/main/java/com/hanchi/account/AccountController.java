@@ -1,15 +1,18 @@
 package com.hanchi.account;
 
+import com.hanchi.auth.Trial;
 import com.hanchi.common.config.OpenApiConfig;
 import com.hanchi.common.docs.ApiErrors;
 import com.hanchi.common.docs.ApiTags;
 import com.hanchi.common.error.ErrorCode;
+import com.hanchi.common.ratelimit.ClientIpResolver;
 import com.hanchi.ledger.EntryListResponse;
 import com.hanchi.ledger.EntryService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -34,8 +37,11 @@ public class AccountController {
 
     private final AccountService accountService;
     private final EntryService entryService;
+    private final ClientIpResolver clientIpResolver;
 
-    public AccountController(AccountService accountService, EntryService entryService) {
+    public AccountController(AccountService accountService, EntryService entryService,
+            ClientIpResolver clientIpResolver) {
+        this.clientIpResolver = clientIpResolver;
         this.accountService = accountService;
         this.entryService = entryService;
     }
@@ -92,8 +98,10 @@ public class AccountController {
     @ApiErrors({ErrorCode.ACCOUNT_NOT_FOUND, ErrorCode.TOO_MANY_REQUESTS})
     @GetMapping("/{accountNo}/holder")
     public HolderResponse holder(@AuthenticationPrincipal Jwt jwt,
-            @Parameter(description = "받는 계좌번호 12자리") @PathVariable String accountNo) {
-        return accountService.findHolder(memberId(jwt), accountNo);
+            @Parameter(description = "받는 계좌번호 12자리") @PathVariable String accountNo, HttpServletRequest request) {
+        // 체험 회원은 여러 사람이 함께 쓰므로, 한 사람이 횟수를 다 써서 다른 사람까지 막지 않게 접속자별로 센다.
+        Object caller = Trial.is(jwt) ? clientIpResolver.resolve(request) : memberId(jwt);
+        return accountService.findHolder(caller, accountNo);
     }
 
     private static Long memberId(Jwt jwt) {

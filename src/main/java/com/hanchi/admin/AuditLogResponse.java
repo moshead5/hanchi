@@ -35,6 +35,13 @@ public record AuditLogResponse(
         @Schema(description = "실행 시각", example = "2027-01-10T12:30:01+09:00")
         OffsetDateTime createdAt) {
 
+    /** 관리자가 직접 쓴 이유에는 다른 회원의 정보가 있을 수 있다. 서버가 쓴 이유만 보여준다. */
+    AuditLogResponse forTrial() {
+        boolean written = action != AuditAction.SETTLEMENT_RUN && action != AuditAction.TRANSFER_SIMULATION;
+        return new AuditLogResponse(logId, action, adminId, "관리자", memberId, memberName, accountNo, txNo,
+                written ? "이유는 체험에서 보이지 않습니다." : reason, createdAt);
+    }
+
     static AuditLogResponse from(AuditLogRow row) {
         return new AuditLogResponse(row.logId(), row.action(), row.adminId(), row.adminName(), row.memberId(),
                 row.memberName(), row.accountNo(), row.txNo(), row.reason(), TimeConfig.toOffset(row.createdAt()));
