@@ -14,7 +14,7 @@ public record TransactionResponse(
         @Schema(description = "거래 금액(원). 수수료 제외", example = "50000")
         long amount,
 
-        @Schema(description = "내가 낸 수수료(원). 수수료를 없애기 전의 송금만 0보다 크다", example = "0")
+        @Schema(description = "내가 낸 수수료(원). 송금 취소면 돌려받은 수수료. 수수료를 없애기 전의 송금만 0보다 크다", example = "0")
         long fee,
 
         @Schema(description = "OUT은 보낸 거래, IN은 받은 거래. 내 계좌끼리 보내면 OUT", example = "OUT")
