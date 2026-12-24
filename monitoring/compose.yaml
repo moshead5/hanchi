@@ -1,0 +1,89 @@
+# 운영 서버 모니터링. 운영 서비스(프로젝트 이름 hanchi)와 따로 켜고 끈다. 설치 방법: docs/monitoring.md
+name: hanchi-monitoring
+
+x-secure: &secure
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options: {max-size: "10m", max-file: "3"}
+
+services:
+  prometheus:
+    <<: *secure
+    image: prom/prometheus:v3.17.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      # 30일이 지났거나 5GB를 넘으면 오래된 기록부터 지운다.
+      - --storage.tsdb.retention.time=30d
+      - --storage.tsdb.retention.size=5GB
+    # 측정값에 로그인이 없으므로 포트를 열지 않는다. Grafana로만 본다.
+    networks: [metrics, hanchi-web]
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    mem_limit: 512m
+
+  grafana:
+    <<: *secure
+    image: grafana/grafana:13.1.13
+    # 로그인 없이 보므로 서버 자신에게만 연다. 다른 기기에서는 SSH 터널로 접속한다.
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-8120}:3000"
+    networks: [metrics, front]
+    environment:
+      TZ: Asia/Seoul
+      # 보기만 할 수 있다. 기본 관리자 계정(admin/admin)은 만들지 않는다.
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_AUTH_BASIC_ENABLED: "false"
+      GF_SECURITY_DISABLE_INITIAL_ADMIN_CREATION: "true"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/hanchi-ops.json
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/etc/grafana/dashboards:ro
+    # 화면은 모두 파일에 있어서 저장할 것이 없다. 다시 켜면 처음 상태가 된다.
+    tmpfs:
+      - /tmp
+      - /var/lib/grafana:uid=472,gid=0,mode=0755
+    mem_limit: 768m
+
+  mysqld-exporter:
+    <<: *secure
+    image: prom/mysqld-exporter:v0.21.0
+    command: ["--mysqld.address=hanchi-mysql:3306", "--mysqld.username=exporter"]
+    networks: [metrics, hanchi-db]
+    environment:
+      MYSQLD_EXPORTER_PASSWORD: ${EXPORTER_PASSWORD:?monitoring/setup.sh를 먼저 실행하세요}
+    mem_limit: 64m
+
+  # 미니PC 전체의 CPU, 메모리, 디스크를 잰다. 다른 서비스가 쓰는 양도 함께 보인다.
+  node-exporter:
+    <<: *secure
+    image: prom/node-exporter:v1.13.1
+    command: ["--path.rootfs=/host"]
+    networks: [metrics]
+    pid: host
+    volumes:
+      - /:/host:ro
+    mem_limit: 64m
+
+networks:
+  # 측정값이 오가는 곳. 인터넷으로 나갈 수 없다.
+  metrics: {internal: true}
+  # Grafana 포트를 서버에 열려면 필요하다.
+  front: {}
+  # 운영 compose가 만든 네트워크
+  hanchi-web: {external: true, name: hanchi_web}
+  hanchi-db: {external: true, name: hanchi_db}
+
+volumes:
+  prometheus-data:
