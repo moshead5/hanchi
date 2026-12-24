@@ -96,6 +96,7 @@ export interface AuditLog {
     | 'SETTLEMENT_RUN'
     | 'DIFF_RESOLVE'
     | 'TRANSFER_REVERSAL'
+    | 'TRANSFER_SIMULATION'
   adminId: number
   adminName: string
   /** 정산 기록에는 회원이 없다. */
@@ -165,6 +166,19 @@ export interface ServerStatus {
     rejected: number
   } | null
   disk: { totalBytes: number; usedBytes: number } | null
+}
+
+export interface Simulation {
+  status: 'READY' | 'RUNNING' | 'COMPLETED' | 'FAILED'
+  total: number
+  concurrency: number
+  succeeded: number
+  rejected: number
+  startedAt: string | null
+  accounts: { accountNo: string; startBalance: number; balance: number }[]
+  /** 성공한 송금. from과 to는 accounts의 순번이다. */
+  transfers: { from: number; to: number; amount: number }[]
+  result: { elapsedMs: number; recorded: number; wrongAccounts: number } | null
 }
 
 /** 네 목록의 i번째 값은 from에서 stepSeconds를 i번 더한 시각의 값이다. 모니터링이 꺼져 있으면 비어 있다. */
