@@ -41,6 +41,8 @@ export default function TransferCircle({ data, play, onCount, onEnd }: Props) {
 
   useEffect(() => {
     if (!play) return
+    // 화면을 떠나면 ref가 먼저 비워지고 한 번 더 그릴 수 있어, 처음에 잡아 둔다.
+    const canvas = ref.current!
     const balances: number[] = []
     let coins: Coin[] = []
     let count = 0
@@ -64,7 +66,7 @@ export default function TransferCircle({ data, play, onCount, onEnd }: Props) {
         if (shown < COINS_PER_FRAME) coins.push({ from, to, at: now })
       }
       coins = coins.filter((c) => now - c.at < COIN_MS)
-      paint(ref.current!, balances, sum(latest.current), coins, now)
+      paint(canvas, balances, sum(latest.current), coins, now)
       const ended = status !== 'RUNNING' && count === transfers.length && !coins.length
       // 숫자를 매 프레임 바꾸면 읽을 수 없다.
       if (now - reported > 90 || ended) {

@@ -79,3 +79,25 @@ describe('buildRequest', () => {
     expect(buildRequest(transfer, { amount: 'abc' }).options.body).toEqual({ amount: 'abc' })
   })
 })
+
+it('목록은 예시를 채우고 JSON 배열로 보낸다', () => {
+  const [read] = parse({
+    paths: {
+      '/read': {
+        post: {
+          requestBody: {
+            content: {
+              'application/json': {
+                schema: { properties: { ids: { type: 'array', items: { type: 'integer', format: 'int64', example: 3012 } } } },
+              },
+            },
+          },
+          responses: { '204': {} },
+        },
+      },
+    },
+  })
+  expect(read!.params[0]!.initial).toBe('[3012]')
+  expect(buildRequest(read!, { ids: '[1, 2]' }).options.body).toEqual({ ids: [1, 2] })
+  expect(buildRequest(read!, { ids: '1번' }).options.body).toEqual({ ids: '1번' })
+})

@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { Link, NavLink, Outlet, useLocation, useOutletContext } from 'react-router-dom'
 import { api, logout, type Session } from '../api/client'
 import type { Me } from '../api/types'
@@ -38,8 +39,20 @@ const loadMe = () => api<Me>('/api/v1/members/me')
 
 /** 위쪽 이름과 마이페이지가 같은 정보를 쓴다. 이름을 바꾸고 reload하면 둘 다 바뀐다. */
 export const useMe = () => useOutletContext<Shared>().me
-/** 새 알림이 오면 arrived가 늘어난다. 돈이 바뀌었을 수 있으므로 잔액을 보여주는 화면은 다시 불러온다. */
 export const useNotifications = () => useOutletContext<Shared>().unread
+
+/** 보는 중에 새 알림이 오면 한 번 부른다. 돈이나 예약이 바뀌었을 수 있으므로, 그것을 보여주는 화면은 다시 불러온다. */
+export function useOnArrival(onArrival: () => void) {
+  const { arrived } = useNotifications()
+  const seen = useRef(arrived)
+  const latest = useRef(onArrival)
+  latest.current = onArrival
+  useEffect(() => {
+    if (seen.current === arrived) return
+    seen.current = arrived
+    latest.current()
+  }, [arrived])
+}
 
 interface Shared {
   me: ReturnType<typeof useLoad<Me>>
