@@ -113,16 +113,50 @@ class ScheduledTransferTest extends MoneyTest {
     }
 
     @Test
-    @DisplayName("서버가 꺼져 여러 달을 놓쳤으면 켜진 뒤 놓친 회차를 하나씩 모두 보낸다")
-    void missed() {
+    @DisplayName("서버가 꺼져 늦었어도 하루까지는 보내고, 하루를 넘기면 보내지 않고 실패로 알린다")
+    void late() throws Exception {
+        LocalDateTime at = TODAY.plusDays(1).atTime(9, 0);
+        Long onLimit = schedule(RepeatType.ONCE, 1_000, at);
+        runAt(at.plusDays(1));
+        assertThat(runs(onLimit)).containsExactly("SENT");
+
+        Long tooLate = schedule(RepeatType.ONCE, 1_000, at);
+        runAt(at.plusDays(1).plusSeconds(1));
+        runAt(at.plusDays(1).plusSeconds(11));
+        assertThat(runs(tooLate)).containsExactly("SCHEDULE_MISSED");
+        assertThat(scheduleStatus(tooLate)).isEqualTo("ENDED");
+        assertThat(balance(to)).isEqualTo(1_000);
+        getAs(from, PATH).andExpect(jsonPath("$.runs[0].failureReason")
+                .value("보낼 시각보다 하루 넘게 늦어져 보내지 않았습니다."));
+        assertThat(jdbc.sql("select body from notification where member_id = ?").param(from.id())
+                .query(String.class).list()).singleElement().asString()
+                .contains("하루 넘게 늦어져", "%d월 %d일에 보낼 돈".formatted(at.getMonthValue(), at.getDayOfMonth()));
+    }
+
+    @Test
+    @DisplayName("다시 시도하기를 기다리다 서버가 꺼져 하루를 넘겨도 보내지 않는다")
+    void lateWhileRetrying() {
+        LocalDateTime at = TODAY.plusDays(1).atTime(9, 0);
+        Long id = schedule(RepeatType.ONCE, 150_000, at);
+        runAt(at);
+        chargeService.charge(from.id(), newKey(), new ChargeRequest(from.accountNo(), 50_000L));
+        runAt(at.plusDays(2));
+        assertThat(runs(id)).containsExactly("SCHEDULE_MISSED");
+        assertThat(balance(to)).isZero();
+    }
+
+    @Test
+    @DisplayName("자동이체가 여러 달을 놓쳤으면 하루 넘게 늦은 회차만 실패하고, 다음 회차부터 다시 보낸다")
+    void missedMonths() {
         Long id = schedule(RepeatType.MONTHLY, 1_000, TODAY.plusDays(1).atTime(9, 0));
         moveTo(id, LocalDateTime.of(2027, 1, 10, 9, 0));
 
-        LocalDateTime restarted = LocalDateTime.of(2027, 3, 20, 15, 0);
+        LocalDateTime restarted = LocalDateTime.of(2027, 3, 10, 15, 0);
         for (int i = 0; i < 5; i++) {
             runAt(restarted.plusSeconds(10 * i));
         }
-        assertThat(runs(id)).containsExactly("SENT", "SENT", "SENT");
+        assertThat(runs(id)).containsExactly("SCHEDULE_MISSED", "SCHEDULE_MISSED", "SENT");
+        assertThat(balance(to)).isEqualTo(1_000);
         assertThat(nextRunAt(id)).isEqualTo(LocalDateTime.of(2027, 4, 10, 9, 0));
     }
 
