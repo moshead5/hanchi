@@ -2,6 +2,7 @@ package com.hanchi.crash;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.hanchi.MoneyTest;
 import com.jayway.jsonpath.JsonPath;
 import java.io.IOException;
 import java.net.http.HttpResponse;
@@ -496,5 +497,9 @@ class CrashTest {
                     (select sum(if(e.side = 'CREDIT', e.amount, -e.amount)) from ledger_entry e
                      where e.account_id = a.id), 0)""").query(Long.class).single())
                 .as("잔액이 원장과 다른 계좌").isZero();
+        assertThat(jdbc.sql(MoneyTest.MISSING_NOTIFICATIONS).query(Long.class).single())
+                .as("송금은 됐는데 알림이 없는 거래").isZero();
+        assertThat(jdbc.sql("select count(*) from notification").query(Long.class).single())
+                .as("알림 수 = 송금 수. 송금되지 않은 알림이 없다").isEqualTo(transferCount());
     }
 }

@@ -133,12 +133,29 @@ class ScheduledTransfer {
         return true;
     }
 
+    /** 이번 회차가 이미 한 번 이상 미뤄졌으면 true */
+    boolean isPostponed() {
+        return retryUntil != null;
+    }
+
     void cancel() {
         status = ScheduleStatus.CANCELED;
     }
 
     Long getId() {
         return id;
+    }
+
+    Long getMemberId() {
+        return memberId;
+    }
+
+    Long getFromAccountId() {
+        return fromAccountId;
+    }
+
+    RepeatType getRepeatType() {
+        return repeatType;
     }
 
     ScheduleStatus getStatus() {

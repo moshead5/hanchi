@@ -3,8 +3,11 @@ package com.hanchi.ledger;
 import com.hanchi.account.Account;
 import com.hanchi.account.AccountRepository;
 import com.hanchi.account.AccountType;
+import com.hanchi.account.NameMasker;
 import com.hanchi.common.config.TimeConfig;
 import com.hanchi.member.MemberRepository;
+import com.hanchi.notification.NotificationType;
+import com.hanchi.notification.Notifier;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -14,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 잔액 변경과 분개 기록을 항상 함께 한다. 잔액을 바꾸는 코드는 여기에만 둔다.
+ * 다른 회원 때문에 잔액이 바뀐 회원에게 알림도 여기서 남긴다. 어떤 기능이 송금하든 알림이 빠지지 않는다.
  * 넘겨받는 계좌는 이미 잠겨 있어야 하고, now는 락을 얻은 뒤의 시각이어야 한다.
  */
 @Component
@@ -24,13 +28,16 @@ public class Ledger {
     private final MemberRepository memberRepository;
     private final LedgerTransactionRepository transactionRepository;
     private final LedgerEntryRepository entryRepository;
+    private final Notifier notifier;
 
     Ledger(AccountRepository accountRepository, MemberRepository memberRepository,
-            LedgerTransactionRepository transactionRepository, LedgerEntryRepository entryRepository) {
+            LedgerTransactionRepository transactionRepository, LedgerEntryRepository entryRepository,
+            Notifier notifier) {
         this.accountRepository = accountRepository;
         this.memberRepository = memberRepository;
         this.transactionRepository = transactionRepository;
         this.entryRepository = entryRepository;
+        this.notifier = notifier;
     }
 
     /** SYSTEM_CASH 차변, 회원 계좌 대변 */
@@ -58,6 +65,11 @@ public class Ledger {
         entryRepository.saveAll(List.of(
                 new LedgerEntry(transaction, from.getId(), EntrySide.DEBIT, amount, from.getBalance()),
                 new LedgerEntry(transaction, to.getId(), EntrySide.CREDIT, amount, to.getBalance())));
+        // 내 계좌끼리 옮긴 돈은 스스로 한 일이라 알리지 않는다.
+        if (!from.getMemberId().equals(to.getMemberId())) {
+            notifier.send(to.getMemberId(), NotificationType.TRANSFER_RECEIVED, transaction.getTxNo(), to.getId(),
+                    "%s 님이 %,d원을 보냈습니다.".formatted(NameMasker.mask(transaction.getFromName()), amount), now);
+        }
         return transaction;
     }
 
@@ -83,7 +95,21 @@ public class Ledger {
             entries.add(new LedgerEntry(transaction, feeAccountId, EntrySide.DEBIT, fee, null));
         }
         entryRepository.saveAll(entries);
+        notifyReversal(transaction, original, sender, receiver, now);
         return transaction;
+    }
+
+    /** 관리자가 한 일이라 두 회원 모두 모른다. 보낸 회원에게는 돌아온 돈을, 받은 회원에게는 나간 돈을 알린다. */
+    private void notifyReversal(LedgerTransaction transaction, LedgerTransaction original, Account sender,
+            Account receiver, LocalDateTime now) {
+        notifier.send(sender.getMemberId(), NotificationType.TRANSFER_REFUNDED, transaction.getTxNo(),
+                sender.getId(), "%s 님에게 보낸 송금이 취소되어 %,d원을 돌려받았습니다.".formatted(
+                        NameMasker.mask(original.getToName()), transaction.getAmount() + transaction.getFee()), now);
+        if (!sender.getMemberId().equals(receiver.getMemberId())) {
+            notifier.send(receiver.getMemberId(), NotificationType.TRANSFER_TAKEN_BACK, transaction.getTxNo(),
+                    receiver.getId(), "%s 님이 보낸 송금이 취소되어 %,d원이 빠져나갔습니다.".formatted(
+                            NameMasker.mask(original.getFromName()), transaction.getAmount()), now);
+        }
     }
 
     private String nameOf(Account account) {

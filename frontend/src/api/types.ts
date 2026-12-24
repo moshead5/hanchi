@@ -235,3 +235,25 @@ export interface ServerHistory {
   cpuPercent: (number | null)[]
   memoryPercent: (number | null)[]
 }
+
+export interface Notification {
+  notificationId: number
+  type: string
+  title: string
+  body: string
+  accountNo: string | null
+  read: boolean
+  createdAt: string
+}
+
+export interface NotificationPage {
+  notifications: Notification[]
+  nextCursor: number | null
+  hasNext: boolean
+}
+
+export interface Unread {
+  /** 100이면 100개 이상 */
+  count: number
+  latestId: number | null
+}

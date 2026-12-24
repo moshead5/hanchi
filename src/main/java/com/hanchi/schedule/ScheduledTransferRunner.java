@@ -1,14 +1,19 @@
 package com.hanchi.schedule;
 
+import com.hanchi.account.AccountRepository;
+import com.hanchi.account.NameMasker;
 import com.hanchi.common.config.TimeConfig;
 import com.hanchi.common.db.AccountGate;
 import com.hanchi.common.db.LockRetry;
 import com.hanchi.common.error.BusinessException;
 import com.hanchi.common.error.ErrorCode;
 import com.hanchi.ledger.LedgerTransaction;
+import com.hanchi.notification.NotificationType;
+import com.hanchi.notification.Notifier;
 import com.hanchi.transfer.TransferService;
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -27,22 +32,29 @@ public class ScheduledTransferRunner {
 
     private static final Logger log = LoggerFactory.getLogger(ScheduledTransferRunner.class);
 
+    private static final DateTimeFormatter OCCURRENCE = DateTimeFormatter.ofPattern("yyyyMMddHH");
+
     private final ScheduledTransferRepository repository;
     private final ScheduledTransferRunRepository runRepository;
     private final TransferService transferService;
     private final AccountGate accountGate;
     private final LockRetry lockRetry;
+    private final AccountRepository accountRepository;
+    private final Notifier notifier;
     private final Clock clock;
     private final boolean auto;
 
     ScheduledTransferRunner(ScheduledTransferRepository repository, ScheduledTransferRunRepository runRepository,
-            TransferService transferService, AccountGate accountGate, LockRetry lockRetry, Clock clock,
+            TransferService transferService, AccountGate accountGate, LockRetry lockRetry,
+            AccountRepository accountRepository, Notifier notifier, Clock clock,
             @Value("${hanchi.scheduled-transfer.auto}") boolean auto) {
         this.repository = repository;
         this.runRepository = runRepository;
         this.transferService = transferService;
         this.accountGate = accountGate;
         this.lockRetry = lockRetry;
+        this.accountRepository = accountRepository;
+        this.notifier = notifier;
         this.clock = clock;
         this.auto = auto;
     }
@@ -109,13 +121,33 @@ public class ScheduledTransferRunner {
             return;
         }
         LocalDateTime now = TimeConfig.now(clock);
+        boolean firstFailure = !schedule.isPostponed();
         if (schedule.postpone(reason, now)) {
+            // 매시 정각에 다시 실패할 때마다 알리지는 않는다.
+            if (firstFailure) {
+                notifySender(schedule, due, NotificationType.SCHEDULE_DELAYED, reason,
+                        "오늘 자정 전까지 매시 정각에 다시 시도합니다.", now);
+            }
             log.info("예약 송금을 미룹니다. 예약={}, 이유={}, 다음 시도={}",
                     due.scheduleId(), reason, schedule.getNextAttemptAt());
             return;
         }
         log.info("예약 송금이 실패로 끝났습니다. 예약={}, 이유={}", due.scheduleId(), reason);
         runRepository.save(ScheduledTransferRun.failed(schedule, reason, now));
+        notifySender(schedule, due, NotificationType.SCHEDULE_FAILED, reason,
+                schedule.getRepeatType() == RepeatType.MONTHLY ? "다음 달에는 예정대로 보냅니다." : "다시 보내지 않습니다.", now);
         schedule.finishOccurrence();
+    }
+
+    private void notifySender(ScheduledTransfer schedule, DueTransfer due, NotificationType type, ErrorCode reason,
+            String next, LocalDateTime now) {
+        String kind = schedule.getRepeatType() == RepeatType.MONTHLY ? "자동이체" : "예약 송금";
+        String receiver = NameMasker.mask(accountRepository.findHolderName(due.toAccountNo()).orElseThrow());
+        // 예약과 회차가 같으면 같은 값이 되어, 지연과 실패를 회차마다 한 번씩만 알린다.
+        String eventId = "S%d-%s-%s".formatted(schedule.getId(), due.scheduledAt().format(OCCURRENCE),
+                type == NotificationType.SCHEDULE_DELAYED ? "D" : "F");
+        notifier.send(schedule.getMemberId(), type, eventId, schedule.getFromAccountId(),
+                "%s 님에게 %,d원을 보내지 못했습니다(%s). %s %s".formatted(
+                        receiver, due.amount(), kind, reason.message(), next), now);
     }
 }
