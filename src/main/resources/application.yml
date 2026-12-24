@@ -83,6 +83,11 @@ hanchi:
     auto: true
     # 정산할 날이 있는지, 멈춘 정산이 있는지 확인하는 주기
     check-cron: "0 */10 * * * *"
+  scheduled-transfer:
+    # false면 예약 송금과 자동이체를 보내지 않는다. 테스트에서만 끈다.
+    auto: true
+    # 보낼 때가 된 예약이 있는지 확인하는 간격
+    check-interval: 10s
   rate-limit:
     # 프록시가 접속자 IP를 넣어 주는 헤더. 예: Cloudflare는 CF-Connecting-IP. 프록시가 없으면 비워 둔다.
     client-ip-header: ${CLIENT_IP_HEADER:}
@@ -105,6 +110,8 @@ hanchi:
     # 회원이 직접 올릴 수 있는 최대 1일 한도
     max-daily-limit: 10000000
     max-accounts-per-member: 3
+    # 한 계좌에서 아직 끝나지 않은 예약 송금과 자동이체 수
+    max-schedules-per-account: 20
     holder-lookups-per-minute: 20
   jwt:
     secret: ${JWT_SECRET}

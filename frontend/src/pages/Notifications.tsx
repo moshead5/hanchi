@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api/client'
-import type { NotificationPage } from '../api/types'
+import type { Notification, NotificationPage } from '../api/types'
 import { useNotifications } from '../components/Layout'
 import { Alert, Loading, secondary } from '../components/ui'
 import { day, time } from '../format'
@@ -47,7 +47,7 @@ export default function Notifications() {
         <ul className="border-t-2 border-ink">
           {notifications.map((n) => (
             <li key={n.notificationId} className="border-b border-line">
-              <Item to={n.accountNo && `/history?account=${n.accountNo}`}>
+              <Item to={target(n)}>
                 <span className="flex flex-wrap items-baseline justify-between gap-x-4">
                   <span className="font-semibold">
                     {n.title}
@@ -73,7 +73,10 @@ export default function Notifications() {
   )
 }
 
-/** 관련 계좌가 있으면 눌러서 그 계좌의 거래 내역을 연다. */
+/** 눌렀을 때 열 화면. 보내지 못한 예약은 거래 내역에 없으므로 예약 화면을 연다. */
+const target = ({ type, accountNo }: Notification) =>
+  type.startsWith('SCHEDULE_') ? '/schedules' : accountNo && `/history?account=${accountNo}`
+
 function Item({ to, children }: { to: string | null; children: React.ReactNode }) {
   const style = 'block px-2 py-3.5'
   return to ? (

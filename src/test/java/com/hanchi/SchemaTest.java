@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 class SchemaTest extends IntegrationTest {
 
     @Test
-    @DisplayName("기획서의 테이블 11개와 감사 로그가 만들어진다")
+    @DisplayName("기획서의 테이블 11개와 감사 로그, 예약 송금 테이블이 만들어진다")
     void tables() {
         assertThat(jdbc.sql("""
                 select table_name from information_schema.tables
@@ -18,7 +18,8 @@ class SchemaTest extends IntegrationTest {
                 .query(String.class).list())
                 .containsExactlyInAnyOrder("member", "refresh_token", "account", "ledger_transaction",
                         "ledger_entry", "idempotency_key", "outbox_event", "notification", "daily_settlement",
-                        "account_daily_balance", "reconciliation_diff", "admin_audit_log");
+                        "account_daily_balance", "reconciliation_diff", "admin_audit_log",
+                        "scheduled_transfer", "scheduled_transfer_run");
     }
 
     @Test
