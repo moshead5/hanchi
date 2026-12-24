@@ -56,6 +56,7 @@ ssh -L 8120:localhost:8120 사용자이름@미니PC주소
 | 거절(24시간)이 늘어남 | "DB 연결"의 대기와 "행 잠금 대기"를 함께 본다 |
 | 요청과 응답 시간이 "접속 없음" | 고른 기간에 들어온 요청이 없거나 너무 적은 것이다. 오류가 아니다. 앱을 다시 켠 뒤 API마다 첫 요청은 그래프에 나오지 않는다 |
 | 디스크 쓰기 1번이 계속 4ms 이상 | 부하 테스트에서 송금이 밀렸던 상태다. [부하 테스트](performance/load-test.md) 참고 |
+| 마지막 백업이 26시간을 넘음 | `journalctl -u hanchi-backup -n 50`으로 실패한 이유를 본다. "기록 없음"은 아직 한 번도 성공하지 않은 것이다. [백업과 복구](backup.md) 참고 |
 | 디스크 사용량 85% 이상 | 오래된 도커 이미지와 로그를 정리한다 |
 
 ## 관리자 화면에서 보기
@@ -87,6 +88,7 @@ docker compose up -d --build
 | 앱이 1분 넘게 꺼짐 | `up{job="hanchi"} == 0` |
 | MySQL이 1분 넘게 꺼짐 | `mysql_up == 0 or up{job="mysql"} == 0` |
 | 서버 오류가 남 | `hanchi-ops.json`의 "오류(24시간)" 식에서 `24h`를 `10m`으로 바꾼 값이 0보다 큼 |
+| 백업이 26시간 넘게 성공하지 않음 | `time() - hanchi_backup_last_success_timestamp_seconds > 93600` |
 | 디스크 사용량 85% 이상 | `1 - node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"} >= 0.85` |
 
 ## 끄기
