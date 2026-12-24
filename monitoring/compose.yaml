@@ -74,7 +74,7 @@ services:
     pid: host
     volumes:
       - /:/host:ro
-      # backup/backup.sh가 마지막으로 성공한 시각을 적는다.
+      # 백업과 변경 기록 전송이 마지막으로 성공한 시각이 들어 있다.
       - ./textfile:/textfile:ro
     mem_limit: 64m
 
