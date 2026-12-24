@@ -17,14 +17,17 @@ public record AuditLogResponse(
         @Schema(description = "실행한 관리자 이름", example = "관리자")
         String adminName,
 
-        @Schema(description = "대상 회원 ID. 계좌를 바꿨으면 계좌 주인, 정산 관련이면 null", example = "12")
+        @Schema(description = "대상 회원 ID. 계좌를 바꿨으면 계좌 주인, 송금 취소면 돈을 받았던 회원, 정산 관련이면 null", example = "12")
         Long memberId,
 
         @Schema(description = "대상 회원 이름. 정산 관련이면 null", example = "김성원")
         String memberName,
 
-        @Schema(description = "대상 계좌번호. 계좌를 바꾼 것이 아니면 null", example = "183920475612")
+        @Schema(description = "대상 계좌번호. 송금 취소면 돈을 받았던 계좌, 계좌와 상관없으면 null", example = "183920475612")
         String accountNo,
+
+        @Schema(description = "취소한 송금의 거래번호. 송금 취소가 아니면 null", example = "01KD5B3V7Q8M2N4P6R9S1T5W0X")
+        String txNo,
 
         @Schema(description = "사유. 정산 실행이면 정산 날짜", example = "비정상 송금 확인")
         String reason,
@@ -34,6 +37,6 @@ public record AuditLogResponse(
 
     static AuditLogResponse from(AuditLogRow row) {
         return new AuditLogResponse(row.logId(), row.action(), row.adminId(), row.adminName(), row.memberId(),
-                row.memberName(), row.accountNo(), row.reason(), TimeConfig.toOffset(row.createdAt()));
+                row.memberName(), row.accountNo(), row.txNo(), row.reason(), TimeConfig.toOffset(row.createdAt()));
     }
 }

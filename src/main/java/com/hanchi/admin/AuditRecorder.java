@@ -22,6 +22,13 @@ public class AuditRecorder {
     /** @param memberId 대상 회원. 없으면 null
      *  @param accountId 대상 계좌. 없으면 null */
     public void record(Long adminId, AuditAction action, Long memberId, Long accountId, String reason) {
-        repository.save(new AuditLog(adminId, action, memberId, accountId, reason.strip(), TimeConfig.now(clock)));
+        record(adminId, action, memberId, accountId, null, reason);
+    }
+
+    /** @param transactionId 대상 거래. 없으면 null */
+    public void record(Long adminId, AuditAction action, Long memberId, Long accountId, Long transactionId,
+            String reason) {
+        repository.save(new AuditLog(
+                adminId, action, memberId, accountId, transactionId, reason.strip(), TimeConfig.now(clock)));
     }
 }

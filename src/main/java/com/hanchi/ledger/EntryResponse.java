@@ -21,7 +21,7 @@ public record EntryResponse(
         @Schema(description = "잔액이 바뀐 금액(원). 예전 송금은 수수료 포함", example = "50000")
         long amount,
 
-        @Schema(description = "이 중 내가 낸 수수료(원). 수수료를 없애기 전의 송금만 0보다 크다", example = "0")
+        @Schema(description = "이 중 내가 낸 수수료(원). 송금 취소면 돌려받은 수수료. 수수료를 없애기 전의 송금만 0보다 크다", example = "0")
         long fee,
 
         @Schema(description = "거래 직후 잔액(원)", example = "150000")
@@ -40,8 +40,10 @@ public record EntryResponse(
         OffsetDateTime createdAt) {
 
     static EntryResponse from(EntryRow row) {
+        // 수수료는 보낸 사람만 냈다. 취소하면 그 사람에게 돈이 들어온다.
+        EntrySide feeSide = row.txType() == TransactionType.REVERSAL ? EntrySide.CREDIT : EntrySide.DEBIT;
         return new EntryResponse(row.entryId(), row.txNo(), row.txType(), row.side(), row.amount(),
-                row.side() == EntrySide.DEBIT ? row.fee() : 0, row.balanceAfter(), row.memo(),
+                row.side() == feeSide ? row.fee() : 0, row.balanceAfter(), row.memo(),
                 NameMasker.mask(row.counterpartyName()), row.reversed(), TimeConfig.toOffset(row.createdAt()));
     }
 }

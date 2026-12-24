@@ -11,6 +11,7 @@ const ACTION: Record<AuditLog['action'], string> = {
   ACCOUNT_UNFREEZE: '계좌 정지 풀기',
   SETTLEMENT_RUN: '정산 실행',
   DIFF_RESOLVE: '안 맞는 것 처리',
+  TRANSFER_REVERSAL: '송금 취소',
 }
 const blocking = (action: AuditLog['action']) => action === 'MEMBER_LOCK' || action === 'ACCOUNT_FREEZE'
 
@@ -40,6 +41,7 @@ export default function AuditList({ memberId }: { memberId?: number }) {
                   </Link>
                 )}
                 {log.accountNo && <span>계좌 {accountNo(log.accountNo)}</span>}
+                {log.txNo && <span className="wrap-anywhere">거래번호 {log.txNo}</span>}
                 <span>담당: {log.adminName}</span>
               </p>
             </div>
