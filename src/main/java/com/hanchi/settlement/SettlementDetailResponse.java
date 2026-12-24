@@ -23,6 +23,11 @@ public record SettlementDetailResponse(
         @Schema(description = "안 맞는 기록 목록. 처리한 것도 포함")
         List<DiffResponse> diffs) {
 
+    SettlementDetailResponse forTrial() {
+        return new SettlementDetailResponse(settlement, accountCount, cashBalance, memberBalance, feeBalance,
+                diffs.stream().map(DiffResponse::forTrial).toList());
+    }
+
     static SettlementDetailResponse of(
             SettlementResponse settlement, ClosingTotals totals, List<DiffResponse> diffs) {
         return new SettlementDetailResponse(settlement, totals.accountCount(), totals.cashBalance(),

@@ -7,6 +7,17 @@
 
 `Java 21` `Spring Boot 4.2` `Spring Data JPA` `Spring Batch` `MySQL 8.4` `Flyway` `Testcontainers` `k6` `Prometheus · Grafana` `React 19`
 
+## 바로 써 보기
+
+**https://hanchi.moshead5.com**
+
+가입하지 않아도 로그인 화면에서 바로 둘러볼 수 있습니다.
+
+- **체험 계정으로 둘러보기:** 충전하고 송금해 봅니다. 송금을 마친 화면에서 같은 송금을 다시 보내도 돈이 한 번만 나가는 것을 확인할 수 있습니다.
+- **관리자 화면 둘러보기 (보기만):** 정산 결과, 회원 관리, 서버 상태, API 문서를 봅니다. 바꾸는 요청은 서버가 거절하고, 가입한 회원의 정보는 보이지 않습니다.
+
+![가입하지 않고 둘러볼 수 있는 로그인 화면](docs/images/trial-login.png)
+
 ## 확인한 결과
 
 | 상황 | 결과 |

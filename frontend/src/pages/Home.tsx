@@ -11,6 +11,7 @@ import Squid from '../components/Squid'
 import { Alert, chip, Field, Loading, primary, secondary } from '../components/ui'
 import { accountNo, day, describe, digits, shortWon, time, won } from '../format'
 import { useAccounts } from '../useAccounts'
+import { useTrial } from '../session'
 import { useLoad } from '../useLoad'
 
 const MAX_ACCOUNTS = 3
@@ -79,6 +80,7 @@ function AccountHome({ account, accounts, select, onChange }: AccountHomeProps) 
     reload()
     onChange()
   })
+  const trial = !!useTrial()
   const [panel, setPanel] = useState<'charge' | 'limit'>()
   // 알림은 새 잔액과 함께 보이도록, 다시 불러온 뒤에 띄운다.
   const [notice, setNotice] = useState<{ message: string; before: typeof data }>()
@@ -171,6 +173,7 @@ function AccountHome({ account, accounts, select, onChange }: AccountHomeProps) 
               <button
                 type="button"
                 aria-haspopup="dialog"
+                disabled={trial}
                 onClick={() => show('limit')}
                 className={outline}
               >
@@ -253,7 +256,7 @@ function AccountHome({ account, accounts, select, onChange }: AccountHomeProps) 
             </ul>
             {openError && <Alert>{openError}</Alert>}
             {accounts.length < MAX_ACCOUNTS && (
-              <button type="button" onClick={open} disabled={busy} className={secondary}>
+              <button type="button" onClick={open} disabled={trial || busy} className={secondary}>
                 {busy ? '만드는 중' : '계좌 만들기'}
               </button>
             )}

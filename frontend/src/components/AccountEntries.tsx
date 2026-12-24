@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { api, ApiError } from '../api/client'
 import type { Entry, EntryPage } from '../api/types'
 import { day, describe, time, won } from '../format'
+import { useTrial } from '../session'
 import { usePages } from '../usePages'
 import Modal from './Modal'
 import ReasonForm from './ReasonForm'
@@ -17,6 +18,7 @@ interface AccountEntriesProps {
 /** 관리자가 보는 계좌 하나의 거래 내역. 송금을 골라 취소할 수 있다. */
 export default function AccountEntries({ accountNo, owner, onCanceled }: AccountEntriesProps) {
   const { pages, error, reload, hasNext, loadMore, more } = usePages<EntryPage>(`/api/v1/admin/accounts/${accountNo}/entries?size=10`)
+  const trial = !!useTrial()
   const [picked, setPicked] = useState<Entry>()
   const [notice, setNotice] = useState('')
 
@@ -50,6 +52,7 @@ export default function AccountEntries({ accountNo, owner, onCanceled }: Account
                       <button
                         type="button"
                         aria-haspopup="dialog"
+                        disabled={trial}
                         aria-label={`${who} ${signed} 송금 취소`}
                         onClick={() => {
                           setNotice('')

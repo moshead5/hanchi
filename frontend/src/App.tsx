@@ -29,7 +29,8 @@ export default function App() {
   return (
     <Routes>
       <Route path="/login" element={session ? home : <Login key="login" />} />
-      <Route path="/signup" element={session ? home : <Login key="signup" signup />} />
+      {/* 체험 중에는 바로 가입할 수 있다. 가입하면 체험 대신 새 계정으로 로그인된다. */}
+      <Route path="/signup" element={session && !session.trial ? home : <Login key="signup" signup />} />
       <Route element={<Only role="MEMBER" />}>
         <Route path="/" element={<Home />} />
         <Route path="/transfer" element={<Transfer />} />

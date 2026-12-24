@@ -33,6 +33,9 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
     @Query("select m.name from Account a join Member m on m.id = a.memberId where a.accountNo = :accountNo")
     Optional<String> findHolderName(String accountNo);
 
+    @Query("select a.memberId from Account a where a.accountNo = :accountNo")
+    Optional<Long> findOwnerId(String accountNo);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select a from Account a where a.id = :id")
     Optional<Account> findByIdForUpdate(Long id);

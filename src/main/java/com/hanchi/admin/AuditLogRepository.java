@@ -1,5 +1,6 @@
 package com.hanchi.admin;
 
+import java.util.Collection;
 import java.util.List;
 import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -19,6 +20,8 @@ interface AuditLogRepository extends JpaRepository<AuditLog, Long> {
             left join LedgerTransaction t on t.id = l.transactionId
             left join Account sender on sender.id = t.fromAccountId
             where l.id < :cursor and (:memberId is null or l.memberId = :memberId or sender.memberId = :memberId)
+              and (:everyone = true or l.memberId is null or l.memberId in :visibleIds)
             order by l.id desc""")
-    List<AuditLogRow> findPage(Long memberId, long cursor, Limit limit);
+    List<AuditLogRow> findPage(
+            Long memberId, boolean everyone, Collection<Long> visibleIds, long cursor, Limit limit);
 }

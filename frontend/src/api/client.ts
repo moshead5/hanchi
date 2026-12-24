@@ -20,7 +20,10 @@ export interface Session {
   email: string
   role: 'MEMBER' | 'ADMIN'
   accessToken: string
-  refreshToken: string
+  /** 체험은 Refresh Token을 받지 않는다. */
+  refreshToken?: string
+  /** 비밀번호 없이 둘러보는 중이면 있다. receiver는 송금해 볼 수 있는 계좌번호 */
+  trial?: { receiver: string | null }
 }
 
 const STORAGE_KEY = 'hanchi.session'
@@ -56,7 +59,7 @@ export function setSession(next: Session | null) {
 export function roleOf(accessToken: string): Session['role'] {
   const payload = accessToken.split('.')[1] ?? ''
   const claims = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/')))
-  return claims.role === 'ADMIN' ? 'ADMIN' : 'MEMBER'
+  return claims.role === 'ADMIN' || claims.role === 'TRIAL_ADMIN' ? 'ADMIN' : 'MEMBER'
 }
 
 export interface RequestOptions {
@@ -108,6 +111,11 @@ function refresh(): Promise<boolean> {
   refreshing ??= (async () => {
     const current = session
     if (!current) return false
+    // 체험 시간이 끝났다. 로그인 화면으로 돌아간다.
+    if (!current.refreshToken) {
+      setSession(null)
+      return false
+    }
     try {
       const tokens = await read<Tokens>(
         await send('/api/v1/auth/refresh', { method: 'POST', body: { refreshToken: current.refreshToken } }),
@@ -157,6 +165,21 @@ export async function login(email: string, password: string) {
   })
 }
 
+const requestTrial = (role: Session['role']) =>
+  publicApi<{ accessToken: string; receiverAccountNo: string | null }>('/api/v1/auth/trial', {
+    method: 'POST',
+    body: { role: role === 'ADMIN' ? 'ADMIN' : 'USER' },
+  })
+
+/** 가입하지 않고 둘러본다. 관리자 화면은 보기만 할 수 있다. */
+export async function startTrial(role: Session['role']) {
+  const { accessToken, receiverAccountNo } = await requestTrial(role)
+  setSession({ email: '체험 계정', role: roleOf(accessToken), accessToken, trial: { receiver: receiverAccountNo } })
+}
+
+/** 로그인은 그대로 두고 체험 회원의 토큰만 받는다. */
+export const trialMemberToken = async () => (await requestTrial('MEMBER')).accessToken
+
 /** 비밀번호를 바꾸면 서버가 모든 기기의 토큰을 없애므로, 함께 받은 새 토큰으로 로그인을 이어 간다. */
 export async function changePassword(currentPassword: string, newPassword: string) {
   const { accessToken, refreshToken } = await api<Tokens>('/api/v1/auth/password', {
@@ -170,7 +193,7 @@ export async function changePassword(currentPassword: string, newPassword: strin
 export async function logout() {
   let revoked: string | undefined
   // 로그아웃 요청 중에 토큰이 재발급됐으면 새 토큰도 폐기한다.
-  while (session && session.refreshToken !== revoked) {
+  while (session?.refreshToken && session.refreshToken !== revoked) {
     revoked = session.refreshToken
     await api('/api/v1/auth/logout', { method: 'POST', body: { refreshToken: revoked } }).catch(() => {})
   }

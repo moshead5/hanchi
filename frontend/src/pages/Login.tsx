@@ -1,10 +1,10 @@
 import { type FormEvent, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { login, publicApi } from '../api/client'
+import { login, publicApi, type Session, startTrial } from '../api/client'
 import { Logo } from '../components/Layout'
 import Sea from '../components/Sea'
 import Squid from '../components/Squid'
-import { Alert, Field, primary } from '../components/ui'
+import { Alert, Field, primary, secondary } from '../components/ui'
 
 export default function Login({ signup = false }: { signup?: boolean }) {
   const [form, setForm] = useState({ name: '', email: '', password: '' })
@@ -24,6 +24,17 @@ export default function Login({ signup = false }: { signup?: boolean }) {
     try {
       if (signup) await publicApi('/api/v1/members', { method: 'POST', body: form })
       await login(form.email, form.password)
+    } catch (e) {
+      setError((e as Error).message)
+      setBusy(false)
+    }
+  }
+
+  async function look(role: Session['role']) {
+    setBusy(true)
+    setError('')
+    try {
+      await startTrial(role)
     } catch (e) {
       setError((e as Error).message)
       setBusy(false)
@@ -83,6 +94,17 @@ export default function Login({ signup = false }: { signup?: boolean }) {
               {signup ? '로그인' : '회원가입'}
             </Link>
           </p>
+          {!signup && (
+            <section aria-labelledby="trial" className="flex flex-col gap-3 border-t border-line pt-5">
+              <h3 id="trial" className="font-semibold">가입하지 않고 써 보기</h3>
+              <button type="button" onClick={() => look('MEMBER')} disabled={busy} className={secondary}>
+                체험 계정으로 둘러보기
+              </button>
+              <button type="button" onClick={() => look('ADMIN')} disabled={busy} className={secondary}>
+                관리자 화면 둘러보기 (보기만)
+              </button>
+            </section>
+          )}
           <p className="border-t border-line pt-5 text-sm text-mute">
             가상 머니를 쓰는 학습용 프로젝트입니다. 실제 돈은 오가지 않습니다.
           </p>

@@ -44,10 +44,10 @@ public class AdminService {
 
     /** 다음 페이지가 있는지 알기 위해 한 건 더 읽는다. */
     @Transactional(readOnly = true)
-    public MemberListResponse listMembers(String keyword, MemberStatus status, Long cursor, int size) {
+    public MemberListResponse listMembers(Scope scope, String keyword, MemberStatus status, Long cursor, int size) {
         Set<MemberStatus> statuses = status == null ? EnumSet.allOf(MemberStatus.class) : EnumSet.of(status);
         List<MemberRow> rows = memberQueryRepository.findPage(
-                keyword.strip(), statuses, startOf(cursor), Limit.of(size + 1));
+                keyword.strip(), statuses, scope.everyone(), scope.visibleIds(), startOf(cursor), Limit.of(size + 1));
 
         boolean hasNext = rows.size() > size;
         List<MemberSummaryResponse> members =
@@ -56,7 +56,8 @@ public class AdminService {
     }
 
     @Transactional(readOnly = true)
-    public MemberDetailResponse getMember(Long memberId) {
+    public MemberDetailResponse getMember(Scope scope, Long memberId) {
+        scope.require(memberId, ErrorCode.MEMBER_NOT_FOUND);
         return detail(memberRepository.findById(memberId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND)));
     }
@@ -103,12 +104,23 @@ public class AdminService {
     }
 
     @Transactional(readOnly = true)
-    public AuditLogListResponse listAuditLogs(Long memberId, Long cursor, int size) {
-        List<AuditLogRow> rows = auditLogRepository.findPage(memberId, startOf(cursor), Limit.of(size + 1));
+    public AuditLogListResponse listAuditLogs(Scope scope, Long memberId, Long cursor, int size) {
+        List<AuditLogRow> rows = auditLogRepository.findPage(
+                memberId, scope.everyone(), scope.visibleIds(), startOf(cursor), Limit.of(size + 1));
 
         boolean hasNext = rows.size() > size;
-        List<AuditLogResponse> logs = rows.stream().limit(size).map(AuditLogResponse::from).toList();
+        List<AuditLogResponse> logs = rows.stream().limit(size).map(AuditLogResponse::from)
+                .map(log -> scope.trial() ? log.forTrial() : log)
+                .toList();
         return new AuditLogListResponse(logs, hasNext ? logs.getLast().logId() : null, hasNext);
+    }
+
+    /** 체험 관리자가 테스트 회원이 아닌 계좌의 거래를 볼 수 없게 한다. */
+    @Transactional(readOnly = true)
+    public void requireVisibleAccount(Scope scope, String accountNo) {
+        if (!scope.everyone()) {
+            scope.require(accountRepository.findOwnerId(accountNo).orElse(null), ErrorCode.ACCOUNT_NOT_FOUND);
+        }
     }
 
     private MemberDetailResponse detail(Member member) {

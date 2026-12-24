@@ -8,6 +8,7 @@ import Ruler from '../components/Ruler'
 import { Alert, chip, Field, input, Loading, primary, Rows, secondary } from '../components/ui'
 import { accountNo, digits, fullDay, hourName, isoDay, seoulHour, seoulTime, won } from '../format'
 import { useAccounts } from '../useAccounts'
+import { useTrial } from '../session'
 import { useLoad } from '../useLoad'
 
 const MAX_TRANSFER = 2_000_000
@@ -205,6 +206,7 @@ interface FormProps {
 
 function TransferForm({ accountSelect, account, form, setForm, holder, onNext }: FormProps) {
   const { amount } = form
+  const trial = useTrial()
   // 예약은 보내는 날의 잔액과 한도로 확인하므로 지금 값으로 막지 않는다.
   const later = form.repeat !== undefined
   const max = later ? MAX_TRANSFER : Math.max(0, Math.min(account.balance, account.remainingLimit, MAX_TRANSFER))
@@ -253,6 +255,11 @@ function TransferForm({ accountSelect, account, form, setForm, holder, onNext }:
           ))
         }
       />
+      {trial?.receiver && form.to !== trial.receiver && (
+        <button type="button" onClick={() => setForm({ ...form, to: trial.receiver! })} className={`${chip} -mt-3 self-start`}>
+          체험용 받는 계좌 넣기
+        </button>
+      )}
       <div className="flex flex-col gap-1.5">
         <label htmlFor="amount" className="text-[15px] font-medium">
           보낼 금액
@@ -289,7 +296,7 @@ function TransferForm({ accountSelect, account, form, setForm, holder, onNext }:
         value={form.memo}
         onChange={(e) => setForm({ ...form, memo: e.target.value })}
       />
-      <When form={form} setForm={setForm} problem={tooEarly || tooLate} />
+      {!trial && <When form={form} setForm={setForm} problem={tooEarly || tooLate} />}
       <button type="submit" disabled={!!problem || !amount || !holder.name || tooEarly || tooLate} className={`${primary} min-h-13 text-[17px]`}>
         다음
       </button>
