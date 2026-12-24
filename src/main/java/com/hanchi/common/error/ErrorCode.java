@@ -31,6 +31,7 @@ public enum ErrorCode {
     PREVIOUS_DAY_NOT_SETTLED(HttpStatus.CONFLICT, "전날 정산이 끝나지 않았습니다."),
     SETTLEMENT_RUNNING(HttpStatus.CONFLICT, "정산이 진행 중입니다."),
     SETTLEMENT_COMPLETED(HttpStatus.CONFLICT, "이미 끝난 정산입니다."),
+    SIMULATION_RUNNING(HttpStatus.CONFLICT, "동시 송금 시연이 진행 중입니다."),
     DIFF_ALREADY_RESOLVED(HttpStatus.CONFLICT, "이미 처리한 기록입니다."),
     IDEMPOTENCY_KEY_REUSED(HttpStatus.UNPROCESSABLE_CONTENT, "같은 중복 방지 키로 다른 내용을 보냈습니다."),
     TOO_MANY_REQUESTS(HttpStatus.TOO_MANY_REQUESTS, "요청이 너무 많습니다. 잠시 후 다시 시도해 주세요."),
