@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { Entry, EntryPage } from '../api/types'
 import AccountSelect from '../components/AccountSelect'
+import { useOnArrival } from '../components/Layout'
 import { Alert, Loading, Rows, secondary } from '../components/ui'
 import { day, describe, time, won } from '../format'
 import { useAccounts } from '../useAccounts'
@@ -8,6 +9,7 @@ import { usePages } from '../usePages'
 
 export default function History() {
   const { accounts, error, reload, selected, select } = useAccounts()
+  useOnArrival(reload)
   return (
     <main className="mx-auto flex w-full max-w-290 flex-col gap-8 px-6 pt-8 pb-12">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -27,6 +29,10 @@ export default function History() {
 function Entries({ accountNo }: { accountNo: string }) {
   const { pages, error, reload, hasNext, loadMore, more } = usePages<EntryPage>(`/api/v1/accounts/${accountNo}/entries?size=20`)
   const [picked, setPicked] = useState<number>()
+  // 이전 거래를 펼쳐 보는 중이면 목록이 처음으로 줄어들지 않게 그대로 둔다.
+  useOnArrival(() => {
+    if (pages?.length === 1) reload()
+  })
 
   if (!pages) return error ? <Alert onRetry={reload}>{error}</Alert> : <Loading />
   const entries = pages.flatMap((p) => p.entries)

@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api/client'
 import type { Notification, NotificationPage } from '../api/types'
-import { useNotifications } from '../components/Layout'
+import { useNotifications, useOnArrival } from '../components/Layout'
 import { Alert, Loading, secondary } from '../components/ui'
 import { day, time } from '../format'
 import { usePages } from '../usePages'
@@ -13,12 +13,7 @@ export default function Notifications() {
   const notifications = pages?.flatMap((p) => p.notifications)
 
   // 이 화면을 보는 중에 새 알림이 오면 목록에도 바로 넣는다.
-  const shown = useRef(arrived)
-  useEffect(() => {
-    if (shown.current === arrived) return
-    shown.current = arrived
-    reload()
-  }, [arrived, reload])
+  useOnArrival(reload)
 
   // 여기서 본 알림이 다른 화면으로 옮긴 뒤에 다시 뜨지 않게 한다.
   useEffect(dismiss, [arrived, dismiss])

@@ -191,7 +191,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "(sum(increase(http_server_requests_seconds_count{uri=~\"/api/.*\",status=~\"5..\",status!=\"503\"}[24h])) or vector(0)) + (count(last_over_time(http_server_requests_seconds_count{uri=~\"/api/.*\",status=~\"5..\",status!=\"503\"}[24h]) unless http_server_requests_seconds_count{uri=~\"/api/.*\",status=~\"5..\",status!=\"503\"} offset 24h) or vector(0))",
+          "expr": "(sum(increase(http_server_requests_seconds_count{uri=~\"/api/.*\",status=~\"5..\",status!=\"503\"}[24h])) or vector(0)) + (sum(min_over_time(http_server_requests_seconds_count{uri=~\"/api/.*\",status=~\"5..\",status!=\"503\"}[24h]) unless http_server_requests_seconds_count{uri=~\"/api/.*\",status=~\"5..\",status!=\"503\"} offset 24h) or vector(0))",
           "legendFormat": ""
         }
       ]
@@ -243,7 +243,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "(sum(increase(http_server_requests_seconds_count{uri=~\"/api/.*\",status=\"503\"}[24h])) or vector(0)) + (count(last_over_time(http_server_requests_seconds_count{uri=~\"/api/.*\",status=\"503\"}[24h]) unless http_server_requests_seconds_count{uri=~\"/api/.*\",status=\"503\"} offset 24h) or vector(0))",
+          "expr": "(sum(increase(http_server_requests_seconds_count{uri=~\"/api/.*\",status=\"503\"}[24h])) or vector(0)) + (sum(min_over_time(http_server_requests_seconds_count{uri=~\"/api/.*\",status=\"503\"}[24h]) unless http_server_requests_seconds_count{uri=~\"/api/.*\",status=\"503\"} offset 24h) or vector(0))",
           "legendFormat": ""
         }
       ]
