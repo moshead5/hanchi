@@ -1,11 +1,12 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react'
-import { api, authorized, getSession, publicApi, rawRequest, roleOf } from '../api/client'
+import { api, authorized, getSession, publicApi, rawRequest, roleOf, trialMemberToken } from '../api/client'
 import { buildRequest, type Endpoint, type OpenApi, parse, type Permission } from '../api/openapi'
 import type { Account, Tokens } from '../api/types'
 import AdminTitle from '../components/AdminTitle'
 import Split, { reveal, splitItem } from '../components/Split'
 import { Alert, Field, input, Loading, primary, secondary } from '../components/ui'
 import { time } from '../format'
+import { useTrial } from '../session'
 import { useLoad } from '../useLoad'
 
 const METHOD_COLOR: Record<string, string> = { GET: 'text-sea', POST: 'text-[#b04409]' }
@@ -137,6 +138,9 @@ interface Outcome {
 
 type Caller = 'member' | 'admin' | 'none'
 
+const accountsOf = async (token: string) =>
+  (await publicApi<{ accounts: Account[] }>('/api/v1/accounts', {}, token)).accounts.map((a) => a.accountNo)
+
 interface RunnerProps {
   endpoint: Endpoint
   member?: TestMember
@@ -158,6 +162,7 @@ function Runner({ endpoint, member, setMember }: RunnerProps) {
   const [outcome, setOutcome] = useState<Outcome>()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const trial = !!useTrial()
   const needsAuth = endpoint.permission !== 'PUBLIC'
   const needsLogin = needsAuth && caller === 'member' && !member
 
@@ -245,14 +250,16 @@ function Runner({ endpoint, member, setMember }: RunnerProps) {
             <div className="flex min-w-0 flex-col gap-3">
               <select id="caller" value={caller} onChange={(e) => setCaller(e.target.value as Caller)} className={`${input} !h-11.5 !text-base`}>
                 <option value="member">테스트 회원{member ? ` (${member.email})` : ''}</option>
-                <option value="admin">관리자 ({getSession()?.email})</option>
+                <option value="admin">관리자 ({getSession()?.email}{trial && ', 보기만'})</option>
                 <option value="none">로그인 안 함</option>
               </select>
               {caller === 'member' &&
                 (member ? (
-                  <button type="button" onClick={() => setMember(undefined)} className="min-h-11 self-start font-semibold text-sea">
+                  !trial && <button type="button" onClick={() => setMember(undefined)} className="min-h-11 self-start font-semibold text-sea">
                     다른 회원으로 바꾸기
                   </button>
+                ) : trial ? (
+                  <TrialMember onLogin={connect} />
                 ) : (
                   <MemberLogin onLogin={connect} />
                 ))}
@@ -304,6 +311,29 @@ function Runner({ endpoint, member, setMember }: RunnerProps) {
   )
 }
 
+/** 체험 관리자에게는 테스트 회원의 비밀번호를 주지 않으므로, 체험 회원의 토큰을 받아 실행한다. */
+function TrialMember({ onLogin }: { onLogin: (member: TestMember) => void }) {
+  const [state, setState] = useState({ busy: false, error: '' })
+  async function start() {
+    setState({ busy: true, error: '' })
+    try {
+      const token = await trialMemberToken()
+      onLogin({ email: '체험 회원', token, accounts: await accountsOf(token) })
+    } catch (e) {
+      setState({ busy: false, error: (e as Error).message })
+    }
+  }
+  return (
+    <div className="flex flex-col items-start gap-3 bg-mist p-4">
+      <p className="text-sm text-mute">조회, 충전, 송금만 실행됩니다. 나머지는 서버가 거절합니다.</p>
+      {state.error && <Alert>{state.error}</Alert>}
+      <button type="button" onClick={start} disabled={state.busy} className={secondary}>
+        {state.busy ? '준비하는 중' : '체험 회원으로 실행하기'}
+      </button>
+    </div>
+  )
+}
+
 function MemberLogin({ onLogin }: { onLogin: (member: TestMember) => void }) {
   const [form, setForm] = useState({ email: '', password: '' })
   const [state, setState] = useState({ busy: false, error: '' })
@@ -345,8 +375,7 @@ function MemberLogin({ onLogin }: { onLogin: (member: TestMember) => void }) {
         })
         return
       }
-      const { accounts } = await publicApi<{ accounts: Account[] }>('/api/v1/accounts', {}, accessToken)
-      onLogin({ email: form.email, token: accessToken, accounts: accounts.map((a) => a.accountNo) })
+      onLogin({ email: form.email, token: accessToken, accounts: await accountsOf(accessToken) })
     } catch (e) {
       setState({ busy: false, error: (e as Error).message })
     }

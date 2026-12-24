@@ -2,6 +2,7 @@ package com.hanchi.demo;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -13,6 +14,7 @@ import com.hanchi.member.SignUpRequest;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
@@ -47,6 +49,9 @@ class DemoMemberApiTest extends IntegrationTest {
     @Test
     @DisplayName("DEMO_PASSWORD가 없으면 아무것도 주지 않는다")
     void notConfigured() throws Exception {
+        mvc.perform(post(TrialController.PATH).contentType(MediaType.APPLICATION_JSON).content("{\"role\":\"USER\"}"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("TRIAL_NOT_READY"));
         mvc.perform(get(DemoMemberController.PATH)
                         .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))))
                 .andExpect(status().isNoContent());
@@ -84,7 +89,7 @@ class DemoMemberApiTest extends IntegrationTest {
     /** 공용 설정에는 DEMO_PASSWORD가 없으므로, 비밀번호를 넣은 컨트롤러를 따로 만들어 부른다. */
     private ResultActions find() throws Exception {
         MockMvc configured = MockMvcBuilders.standaloneSetup(new DemoMemberController(
-                new DemoDataProperties(PASSWORD), memberRepository, passwordEncoder)).build();
+                new DemoMembers(new DemoDataProperties(PASSWORD), memberRepository, passwordEncoder))).build();
         return configured.perform(get(DemoMemberController.PATH));
     }
 }

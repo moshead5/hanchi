@@ -7,7 +7,7 @@ import javax.crypto.spec.SecretKeySpec;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties("hanchi.jwt")
-public record JwtProperties(String secret, Duration accessTokenTtl, Duration refreshTokenTtl) {
+public record JwtProperties(String secret, Duration accessTokenTtl, Duration refreshTokenTtl, Duration trialTokenTtl) {
 
     private static final int MIN_SECRET_BYTES = 32;
 

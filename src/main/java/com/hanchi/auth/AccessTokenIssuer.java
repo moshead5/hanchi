@@ -2,6 +2,7 @@ package com.hanchi.auth;
 
 import com.hanchi.member.Member;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
@@ -24,12 +25,16 @@ class AccessTokenIssuer {
     }
 
     String issue(Member member) {
+        return issue(member.getId(), member.getRole().name(), properties.accessTokenTtl());
+    }
+
+    String issue(Long memberId, String role, Duration ttl) {
         Instant now = clock.instant();
         JwtClaimsSet claims = JwtClaimsSet.builder()
-                .subject(member.getId().toString())
-                .claim("role", member.getRole().name())
+                .subject(memberId.toString())
+                .claim("role", role)
                 .issuedAt(now)
-                .expiresAt(now.plus(properties.accessTokenTtl()))
+                .expiresAt(now.plus(ttl))
                 .build();
         JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();
         return jwtEncoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();

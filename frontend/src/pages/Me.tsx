@@ -7,12 +7,14 @@ import Sea from '../components/Sea'
 import Squid from '../components/Squid'
 import { Alert, Field, Loading, primary, secondary } from '../components/ui'
 import { fullDay } from '../format'
+import { useTrial } from '../session'
 
 // 서버의 비밀번호 규칙과 같다.
 const PASSWORD = /^(?=.*[A-Za-z])(?=.*[0-9])[\x21-\x7E]{8,64}$/
 
 export default function Me() {
   const { data: me, error, reload } = useMe()
+  const trial = !!useTrial()
   const [panel, setPanel] = useState<'name' | 'password'>()
   // 알림은 새 이름과 함께 보이도록, 다시 불러온 뒤에 띄운다.
   const [notice, setNotice] = useState<{ message: string; before: MyInfo }>()
@@ -61,13 +63,13 @@ export default function Me() {
             </p>
           </div>
           <dl>
-            <Row name="이름" action="이름 바꾸기" onAction={() => show('name')}>
+            <Row name="이름" action="이름 바꾸기" disabled={trial} onAction={() => show('name')}>
               {me.name}
             </Row>
             <Row name="이메일" note="로그인할 때 쓰는 아이디라 바꿀 수 없습니다.">
               {me.email}
             </Row>
-            <Row name="비밀번호" action="비밀번호 바꾸기" onAction={() => show('password')}>
+            <Row name="비밀번호" action="비밀번호 바꾸기" disabled={trial} onAction={() => show('password')}>
               <span aria-label="보이지 않음">••••••••</span>
             </Row>
           </dl>
@@ -92,11 +94,12 @@ interface RowProps {
   name: string
   note?: string
   action?: string
+  disabled?: boolean
   onAction?: () => void
   children: ReactNode
 }
 
-function Row({ name, note, action, onAction, children }: RowProps) {
+function Row({ name, note, action, disabled, onAction, children }: RowProps) {
   return (
     <div className="flex min-h-19 flex-wrap items-center gap-x-6 gap-y-1 border-t border-line py-3">
       <dt className="w-24 text-mute max-sm:w-full">{name}</dt>
@@ -106,7 +109,7 @@ function Row({ name, note, action, onAction, children }: RowProps) {
           {note && <span className="block text-sm text-mute">{note}</span>}
         </span>
         {action && (
-          <button type="button" aria-haspopup="dialog" onClick={onAction} className={`${secondary} !min-h-11 !px-4`}>
+          <button type="button" aria-haspopup="dialog" disabled={disabled} onClick={onAction} className={`${secondary} !min-h-11 !px-4`}>
             {action}
           </button>
         )}
