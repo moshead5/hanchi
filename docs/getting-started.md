@@ -35,6 +35,7 @@ npm run dev      # http://localhost:5173
 
 `.env`의 `DEMO_PASSWORD`를 채우고 켜면 테스트 회원 12명(`demo01@example.com`~`demo12@example.com`)과 지난 60일의 충전·송금 약 330건을 한 번만 만든다.
 비밀번호는 모두 `DEMO_PASSWORD`이고, 거래는 `demo01`이 가장 많다. 실제 서비스 코드로 만들어 원장과 잔액이 맞는다.
+`DEMO_PASSWORD`를 계속 넣어 두면 관리자의 API 문서 화면이 테스트 회원 로그인 칸을 미리 채운다. 이 값은 관리자에게만 준다.
 원장은 지울 수 없으므로 되돌리려면 DB를 백업에서 복구해야 한다.
 
 ## 일 마감 정산
