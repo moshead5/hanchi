@@ -1,12 +1,19 @@
-import { type ReactNode, useEffect } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import { api } from '../api/client'
-import type { ServerStatus as Status } from '../api/types'
+import type { ServerHistory, ServerStatus as Status } from '../api/types'
 import AdminTitle from '../components/AdminTitle'
-import { Alert, Loading } from '../components/ui'
+import LineChart from '../components/LineChart'
+import { Alert, chip, Loading } from '../components/ui'
 import { fullDay, time } from '../format'
 import { useLoad } from '../useLoad'
 
-const REFRESH_SECONDS = 15
+const PATH = '/api/v1/admin/server-status'
+const PERIODS = [
+  [1, '1시간'],
+  [6, '6시간'],
+  [24, '하루'],
+  [168, '7일'],
+] as const
 const SLOW_MS = 300
 const DISK_FULL_PERCENT = 85
 
@@ -16,21 +23,27 @@ const gigabytes = (bytes: number) => `${count(Math.round(bytes / 1e9))}GB`
 const perMinute = (n: number) => `${n > 0 && n < 10 ? n.toFixed(1) : count(Math.round(n))}건`
 const seconds = (ms: number) => `${(ms / 1000).toFixed(ms < 100 ? 3 : 2)}초`
 
-export default function ServerStatus() {
-  const { data, error, reload } = useLoad(() => api<Status>('/api/v1/admin/server-status'), [])
+const percent = (n: number) => `${n > 0 && n < 10 ? n.toFixed(1) : Math.round(n)}%`
 
+/** 보고 있지 않은 탭에서는 요청을 보내지 않고, 다시 보면 바로 새로 불러온다. */
+function useRefresh(reload: () => void, everySeconds: number) {
   useEffect(() => {
-    // 보고 있지 않은 탭에서는 요청을 보내지 않는다.
     const refresh = () => {
       if (!document.hidden) reload()
     }
-    const timer = setInterval(refresh, REFRESH_SECONDS * 1000)
+    const timer = setInterval(refresh, everySeconds * 1000)
     document.addEventListener('visibilitychange', refresh)
     return () => {
       clearInterval(timer)
       document.removeEventListener('visibilitychange', refresh)
     }
-  }, [])
+    // reload는 매번 새로 만들어지지만 하는 일이 같다.
+  }, [everySeconds])
+}
+
+export default function ServerStatus() {
+  const { data, error, reload } = useLoad(() => api<Status>(PATH), [])
+  useRefresh(reload, 15)
 
   return (
     <>
@@ -43,6 +56,7 @@ export default function ServerStatus() {
           </Alert>
         )}
         {data ? <Report status={data} stale={!!error} /> : !error && <Loading />}
+        <History />
       </main>
     </>
   )
@@ -109,9 +123,62 @@ function Report({ status: { checkedAt, startedAt, databaseUp, traffic, disk }, s
       </dl>
 
       <p className="text-sm text-mute">
-        {fullDay(checkedAt)} {time(checkedAt)}에 확인했습니다. 시간에 따른 변화는 Grafana에서 봅니다.
+        {fullDay(checkedAt)} {time(checkedAt)}에 확인했습니다.
       </p>
     </>
+  )
+}
+
+function History() {
+  const [hours, setHours] = useState(1)
+  const { data, error, reload } = useLoad(() => api<ServerHistory>(`${PATH}/history?hours=${hours}`), [hours])
+  useRefresh(reload, 30)
+  const range = data && { from: data.from, stepSeconds: data.stepSeconds }
+
+  return (
+    <section aria-labelledby="history" className="border-t-2 border-ink pt-4.5">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <h2 id="history" className="text-xl font-semibold">
+          시간에 따른 변화
+        </h2>
+        <div role="group" aria-label="기간" className="flex gap-2">
+          {PERIODS.map(([n, name]) => (
+            <button
+              key={n}
+              type="button"
+              aria-pressed={hours === n}
+              onClick={() => setHours(n)}
+              className={`${chip} max-sm:px-3 aria-pressed:border-sea aria-pressed:bg-sea aria-pressed:text-white`}
+            >
+              {name}
+            </button>
+          ))}
+        </div>
+      </div>
+      {error ? (
+        <Alert onRetry={reload}>{error}</Alert>
+      ) : !data || !range ? (
+        <Loading />
+      ) : !data.cpuPercent.length ? (
+        <p className="text-mute">모니터링에서 기록을 받지 못했습니다.</p>
+      ) : (
+        <div className="grid gap-x-10 gap-y-9 lg:grid-cols-2">
+          <LineChart {...range} title="1분당 요청" values={data.requestsPerMinute} format={perMinute} min={10}>
+            앱이나 모니터링이 꺼져 있던 때는 선이 끊깁니다
+          </LineChart>
+          <LineChart {...range} title="응답 시간" values={data.responseTimeMs} format={seconds} min={SLOW_MS} goal={SLOW_MS}>
+            요청 100개 중 95개가 끝난 시간. 요청이 없던 때는 선이 끊깁니다
+          </LineChart>
+          <LineChart {...range} title="CPU 사용률" values={data.cpuPercent} format={percent} min={100}>
+            서버 전체에서 쓴 양. 다른 서비스도 포함합니다
+          </LineChart>
+          <LineChart {...range} title="메모리 사용률" values={data.memoryPercent} format={percent} min={100}>
+            서버 전체에서 쓴 양. 다른 서비스도 포함합니다
+          </LineChart>
+        </div>
+      )}
+      <p className="mt-7 text-sm text-mute">API별 응답 시간이나 DB 연결 같은 더 자세한 그래프는 Grafana에서 봅니다.</p>
+    </section>
   )
 }
 
