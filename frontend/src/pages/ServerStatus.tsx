@@ -164,10 +164,10 @@ function History() {
       ) : (
         <div className="grid gap-x-10 gap-y-9 lg:grid-cols-2">
           <LineChart {...range} title="1분당 요청" values={data.requestsPerMinute} format={perMinute} min={10}>
-            앱이나 모니터링이 꺼져 있던 때는 선이 끊깁니다
+            회색은 앱이나 모니터링이 꺼져 기록이 없는 때입니다
           </LineChart>
-          <LineChart {...range} title="응답 시간" values={data.responseTimeMs} format={seconds} min={SLOW_MS} goal={SLOW_MS}>
-            요청 100개 중 95개가 끝난 시간. 요청이 없던 때는 선이 끊깁니다
+          <LineChart {...range} title="응답 시간" values={data.responseTimeMs} format={seconds} min={SLOW_MS} goal={SLOW_MS} why={(i) => (data.requestsPerMinute[i] === null ? '기록 없음' : '요청 없음')}>
+            요청 100개 중 95개가 끝난 시간. 회색은 요청이나 기록이 없는 때입니다
           </LineChart>
           <LineChart {...range} title="CPU 사용률" values={data.cpuPercent} format={percent} min={100}>
             서버 전체에서 쓴 양. 다른 서비스도 포함합니다
