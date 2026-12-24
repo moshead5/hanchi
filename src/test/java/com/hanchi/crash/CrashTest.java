@@ -44,6 +44,7 @@ class CrashTest {
     private static final int KILLS = 5;
     private static final int ACKED_PER_KILL = 300;
     private static final int ACCOUNTS = 100_000;
+    private static final int SCHEDULES = 3_000;
     private static final Duration DATABASE_DOWN = Duration.ofSeconds(2);
     /** 서버가 DB 연결을 기다리는 시간(5초)보다 길게 꺼 둔다. */
     private static final Duration DATABASE_DOWN_LONG = Duration.ofSeconds(8);
@@ -211,6 +212,111 @@ class CrashTest {
                 select concat(s.status, ' ', s.write_count) from BATCH_STEP_EXECUTION s
                 where s.step_name = 'closeAccounts' order by s.step_execution_id""").query(String.class).list();
         System.out.printf("정산 중 MySQL 강제 종료 2번. 시도별 마감한 계좌 %s, 불일치 0건%n", steps);
+    }
+
+    @Test
+    @DisplayName("예약 송금을 보내는 중에 서버가 죽어도, 다시 켜면 남은 예약만 보내 모든 예약이 정확히 한 번씩 나간다")
+    void killDuringScheduledTransfers() throws Exception {
+        List<User> users = new ArrayList<>();
+        try (ServerProcess server = ServerProcess.start(mysql)) {
+            while (users.size() < USERS) {
+                users.add(createUser(server));
+            }
+        }
+        createDueSchedules(users);
+        List<Long> doneAtKill = new ArrayList<>();
+        for (int kill = 1; kill <= KILLS; kill++) {
+            long target = (long) SCHEDULES * kill / (KILLS + 1);
+            try (ServerProcess server = ServerProcess.start(mysql)) {
+                await(() -> transferCount() >= target);
+                server.kill();
+            }
+            doneAtKill.add(transferCount());
+            assertThat(transferCount()).as("보내는 도중에 죽어야 의미가 있다").isLessThan(SCHEDULES);
+            assertSchedulesConsistent();
+        }
+        try (ServerProcess server = ServerProcess.start(mysql)) {
+            await(() -> activeSchedules() == 0);
+        }
+        assertAllSchedulesSentOnce(users);
+        System.out.printf("예약 %d건을 보내는 중 서버 강제 종료 %d번(그때까지 %s건). 최종 송금 %d건, 오차 0원%n",
+                SCHEDULES, KILLS, doneAtKill, transferCount());
+    }
+
+    @Test
+    @DisplayName("예약 송금을 보내는 중에 MySQL이 죽어도, 서버를 다시 켜지 않고 이어서 모든 예약을 정확히 한 번씩 보낸다")
+    void killDatabaseDuringScheduledTransfers() throws Exception {
+        List<User> users = new ArrayList<>();
+        try (ServerProcess server = ServerProcess.start(mysql)) {
+            while (users.size() < USERS) {
+                users.add(createUser(server));
+            }
+            createDueSchedules(users);
+            List<Long> doneAtKill = new ArrayList<>();
+            for (int kill = 1; kill <= KILLS; kill++) {
+                long target = (long) SCHEDULES * kill / (KILLS + 1);
+                await(() -> transferCount() >= target);
+                mysql.kill();
+                Thread.sleep(DATABASE_DOWN);
+                mysql.restart();
+                await(this::databaseUp);
+                doneAtKill.add(transferCount());
+                assertThat(transferCount()).as("보내는 도중에 죽어야 의미가 있다").isLessThan(SCHEDULES);
+            }
+            await(() -> activeSchedules() == 0);
+            System.out.printf("예약 %d건을 보내는 중 MySQL 강제 종료 %d번(그때까지 %s건). 최종 송금 %d건, 오차 0원%n",
+                    SCHEDULES, KILLS, doneAtKill, transferCount());
+        }
+        assertAllSchedulesSentOnce(users);
+    }
+
+    /** 이미 보낼 때가 된 예약을 만든다. i번째 예약은 i % 10번 회원이 다음 번호 회원에게 1 + i % 100원을 보낸다. */
+    private void createDueSchedules(List<User> users) {
+        List<Long> accounts = users.stream().map(user -> jdbc.sql("select id from account where account_no = ?")
+                .param(user.accountNo()).query(Long.class).single()).toList();
+        StringBuilder values = new StringBuilder();
+        for (int i = 0; i < SCHEDULES; i++) {
+            values.append(i == 0 ? "" : ",").append(
+                    "((select member_id from account where id = %1$d), %1$d, %2$d, %3$d, 'ONCE', 'ACTIVE', @t, @t, @t, @t)"
+                            .formatted(accounts.get(i % USERS), accounts.get((i + 1) % USERS), 1 + i % 100));
+        }
+        jdbc.sql(("""
+                insert into scheduled_transfer (member_id, from_account_id, to_account_id, amount, repeat_type, status,
+                    first_run_at, next_run_at, next_attempt_at, created_at) values """ + " " + values)
+                .replace("@t", "'2026-01-01 09:00:00'")).update();
+    }
+
+    private void assertAllSchedulesSentOnce(List<User> users) {
+        assertThat(transferCount()).isEqualTo(SCHEDULES);
+        assertSchedulesConsistent();
+        long[] expected = new long[USERS];
+        Arrays.fill(expected, 1_000_000);
+        for (int i = 0; i < SCHEDULES; i++) {
+            expected[i % USERS] -= 1 + i % 100;
+            expected[(i + 1) % USERS] += 1 + i % 100;
+        }
+        for (int i = 0; i < USERS; i++) {
+            assertThat(jdbc.sql("select balance from account where account_no = ?").param(users.get(i).accountNo())
+                    .query(Long.class).single()).isEqualTo(expected[i]);
+        }
+    }
+
+    /** 송금만 남거나 예약의 결과만 남은 것이 없는지 확인한다. */
+    private void assertSchedulesConsistent() {
+        assertThat(jdbc.sql("select count(*) from scheduled_transfer_run where transaction_id is not null")
+                .query(Long.class).single()).as("보냈다고 기록한 예약 수 = 송금 수").isEqualTo(transferCount());
+        assertThat(jdbc.sql("""
+                select count(*) from scheduled_transfer s left join scheduled_transfer_run r on r.schedule_id = s.id
+                left join ledger_transaction t on t.id = r.transaction_id
+                where (s.status = 'ENDED') <> (r.id is not null)
+                   or (r.id is not null and (t.id is null or t.amount <> s.amount
+                       or t.from_account_id <> s.from_account_id or t.to_account_id <> s.to_account_id))""")
+                .query(Long.class).single()).as("예약과 다르게 나간 송금").isZero();
+        assertLedgerConsistent();
+    }
+
+    private long activeSchedules() {
+        return jdbc.sql("select count(*) from scheduled_transfer where status = 'ACTIVE'").query(Long.class).single();
     }
 
     /** 보낸 요청을 모두 같은 키로 다시 보내고, 송금마다 정확히 한 번씩만 반영됐는지 확인한다. */
