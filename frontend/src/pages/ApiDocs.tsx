@@ -1,22 +1,18 @@
-import { type FormEvent, useEffect, useRef, useState } from 'react'
-import { api, authorized, getSession, publicApi, rawRequest, roleOf, trialMemberToken } from '../api/client'
-import { buildRequest, type Endpoint, type OpenApi, parse, type Permission } from '../api/openapi'
+import { type FormEvent, lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { api, freshToken, getSession, publicApi, roleOf, trialMemberToken } from '../api/client'
+import { type Endpoint, forSwagger, type OpenApi, parse } from '../api/openapi'
 import type { Account, Tokens } from '../api/types'
 import AdminTitle from '../components/AdminTitle'
 import Split, { reveal, splitItem } from '../components/Split'
-import { Alert, Field, input, Loading, primary, secondary } from '../components/ui'
+import type { SwaggerHandle } from '../components/SwaggerUi'
+import { Alert, Field, input, Loading, secondary } from '../components/ui'
 import { time } from '../format'
 import { useTrial } from '../session'
 import { useLoad } from '../useLoad'
 
+const SwaggerUi = lazy(() => import('../components/SwaggerUi'))
+
 const METHOD_COLOR: Record<string, string> = { GET: 'text-sea', POST: 'text-[#b04409]' }
-const PERMISSION: Record<Permission, string> = {
-  PUBLIC: '누구나',
-  MEMBER: '로그인한 회원',
-  ADMIN: '관리자만',
-  MERCHANT: '비밀 키를 받은 가맹점 서버',
-}
-const heading = 'mb-1.5 text-[17px] font-semibold'
 
 /** 실행할 때 쓰는 테스트 회원. 토큰은 이 화면에만 두고 저장하지 않는다. */
 interface TestMember {
@@ -25,26 +21,46 @@ interface TestMember {
   accounts: string[]
 }
 
+/** auto는 관리자 API면 관리자, 나머지는 테스트 회원으로 실행한다. */
+type Caller = 'auto' | 'member' | 'admin' | 'none'
+
+const accountsOf = async (token: string) =>
+  (await publicApi<{ accounts: Account[] }>('/api/v1/accounts', {}, token)).accounts.map((a) => a.accountNo)
+
 export default function ApiDocs() {
   const { data, error, reload } = useLoad(
-    async () => ({ endpoints: parse(await api<OpenApi>('/v3/api-docs')), at: new Date().toISOString() }),
+    async () => {
+      const doc = await api<OpenApi>('/v3/api-docs')
+      return { doc, endpoints: parse(doc), at: new Date().toISOString() }
+    },
     [],
   )
   const [query, setQuery] = useState('')
   const [picked, setPicked] = useState<string>()
   const [member, setMember] = useState<TestMember>()
+  const [caller, setCaller] = useState<Caller>('auto')
   const detail = useRef<HTMLElement>(null)
+  const swagger = useRef<SwaggerHandle>(null)
+  const trial = !!useTrial()
+
+  const doc = data?.doc
+  const accounts = member?.accounts
+  const spec = useMemo(() => doc && forSwagger(doc, location.origin, accounts), [doc, accounts])
 
   const word = query.trim().toLowerCase()
-  const endpoints = data?.endpoints ?? []
-  const found = endpoints.filter((e) => `${e.name} ${e.method} ${e.path}`.toLowerCase().includes(word))
+  const found = (data?.endpoints ?? []).filter((e) => `${e.name} ${e.method} ${e.path}`.toLowerCase().includes(word))
   const groups = [...new Set(found.map((e) => e.group))]
-  const selected =
-    endpoints.find((e) => e.id === picked) ?? endpoints.find((e) => e.path.endsWith('/transfers')) ?? endpoints[0]
 
-  function pick(id: string) {
-    setPicked(id)
+  function pick(endpoint: Endpoint) {
+    setPicked(endpoint.id)
     reveal(detail.current)
+    swagger.current?.open(endpoint)
+  }
+
+  async function tokenFor(path: string) {
+    if (caller === 'none') return undefined
+    const admin = caller === 'admin' || (caller === 'auto' && path.startsWith('/api/v1/admin/'))
+    return admin ? freshToken() : member?.token
   }
 
   return (
@@ -57,12 +73,12 @@ export default function ApiDocs() {
           </button>
         </div>
       </AdminTitle>
-      {!selected && (
+      {!spec && (
         <main className="mx-auto w-full max-w-290 px-6 pt-8 pb-14">
           {error ? <Alert onRetry={reload}>{error}</Alert> : <Loading />}
         </main>
       )}
-      {selected && (
+      {spec && (
         <Split
           listLabel="API 목록"
           top={
@@ -81,256 +97,56 @@ export default function ApiDocs() {
                   <li key={e.id} className="border-t border-reef">
                     <button
                       type="button"
-                      aria-current={e === selected}
-                      onClick={() => pick(e.id)}
+                      aria-current={e.id === picked}
+                      onClick={() => pick(e)}
                       className={`${splitItem} grid grid-cols-[54px_minmax(0,1fr)] items-baseline gap-x-2`}
                     >
-                      <span className={`text-[13px] font-bold ${e === selected ? '' : (METHOD_COLOR[e.method] ?? '')}`}>{e.method}</span>
+                      <span className={`text-[13px] font-bold ${e.id === picked ? '' : (METHOD_COLOR[e.method] ?? '')}`}>{e.method}</span>
                       <span className="font-medium">{e.name}</span>
-                      <span className={`col-start-2 text-[13px] leading-snug wrap-anywhere ${e === selected ? 'text-foam' : 'text-mute'}`}>{e.path.replace('/api/v1', '')}</span>
+                      <span className={`col-start-2 text-[13px] leading-snug wrap-anywhere ${e.id === picked ? 'text-foam' : 'text-mute'}`}>{e.path.replace('/api/v1', '')}</span>
                     </button>
                   </li>
                 ))}
               </ul>
             </section>
           ))}
-          detailLabel="API 상세"
+          detailLabel="API 문서와 실행"
           detailRef={detail}
         >
           {error && <Alert onRetry={reload}>{error}</Alert>}
-          <div className="border-t-2 border-ink pt-4.5">
-            <h2 className="text-[28px] leading-snug font-bold">{selected.name}</h2>
-            <p className="mt-2 font-mono text-[17px] wrap-anywhere">
-              <strong className={METHOD_COLOR[selected.method]}>{selected.method}</strong> {selected.path}
-            </p>
-            <p className="mt-3 max-w-[62ch]">{selected.description}</p>
-            <p className="mt-1.5 text-[15px] text-mute">쓸 수 있는 사람: {PERMISSION[selected.permission]}</p>
-          </div>
-          <Runner key={selected.id} endpoint={selected} member={member} setMember={setMember} />
-          <section>
-            <h3 className={heading}>오류</h3>
-            <dl className="text-[15px]">
-              {selected.errors.map((e) => (
-                <div key={e.code} className="grid gap-x-4 gap-y-0.5 border-t border-line py-2.5 sm:grid-cols-2">
-                  <dt className="font-semibold wrap-anywhere">
-                    <span className="text-coral">{e.status}</span> <span className="text-sm">{e.code}</span>
-                  </dt>
-                  <dd className="text-mute">{e.meaning}</dd>
-                </div>
-              ))}
-            </dl>
-          </section>
-        </Split>
-      )}
-    </>
-  )
-}
-
-const KEY = 'Idempotency-Key'
-const MY_ACCOUNT = ['accountNo', 'fromAccountNo']
-
-interface Outcome {
-  status: number
-  code?: string
-  replayed: boolean
-  ms: number
-  body: string
-}
-
-type Caller = 'member' | 'admin' | 'none'
-
-const accountsOf = async (token: string) =>
-  (await publicApi<{ accounts: Account[] }>('/api/v1/accounts', {}, token)).accounts.map((a) => a.accountNo)
-
-interface RunnerProps {
-  endpoint: Endpoint
-  member?: TestMember
-  setMember: (member?: TestMember) => void
-}
-
-function Runner({ endpoint, member, setMember }: RunnerProps) {
-  const [values, setValues] = useState<Record<string, string>>(() =>
-    Object.fromEntries(
-      endpoint.params.map((p) => {
-        if (p.name === KEY) return [p.name, crypto.randomUUID()]
-        if (p.name === 'toAccountNo' && member?.accounts[1]) return [p.name, member.accounts[1]]
-        if (MY_ACCOUNT.includes(p.name) && member?.accounts[0]) return [p.name, member.accounts[0]]
-        return [p.name, p.initial]
-      }),
-    ),
-  )
-  const [caller, setCaller] = useState<Caller>(endpoint.permission === 'ADMIN' ? 'admin' : 'member')
-  const [outcome, setOutcome] = useState<Outcome>()
-  const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
-  const trial = !!useTrial()
-  // 가맹점은 로그인하지 않고 비밀 키로 부른다.
-  const [merchantKey, setMerchantKey] = useState('')
-  const byMerchant = endpoint.permission === 'MERCHANT'
-  const needsAuth = endpoint.permission !== 'PUBLIC' && !byMerchant
-  const needsLogin = needsAuth && caller === 'member' && !member
-
-  const set = (name: string, value: string) => setValues((old) => ({ ...old, [name]: value }))
-
-  function connect(next: TestMember) {
-    setMember(next)
-    const [first, second] = next.accounts
-    setValues((old) => ({
-      ...old,
-      ...Object.fromEntries(MY_ACCOUNT.filter((n) => n in old && first).map((n) => [n, first!])),
-      ...('toAccountNo' in old && second ? { toAccountNo: second } : {}),
-    }))
-  }
-
-  async function run(event: FormEvent) {
-    event.preventDefault()
-    setBusy(true)
-    setError('')
-    setOutcome(undefined)
-    const { path, options } = buildRequest(endpoint, values)
-    const started = performance.now()
-    try {
-      const response =
-        needsAuth && caller === 'admin'
-          ? await authorized(path, options)
-          : await rawRequest(
-              path,
-              options,
-              byMerchant ? merchantKey.trim() : needsAuth && caller === 'member' ? member?.token : undefined,
-            )
-      const text = await response.text()
-      const ms = Math.round(performance.now() - started)
-      let json
-      try {
-        json = text ? JSON.parse(text) : undefined
-      } catch {
-        json = undefined
-      }
-      setOutcome({
-        status: response.status,
-        code: response.ok ? undefined : json?.code,
-        replayed: response.headers.get('Idempotency-Replayed') === 'true',
-        ms,
-        body: json ? JSON.stringify(json, null, 2) : text || '돌아온 내용이 없습니다.',
-      })
-    } catch (e) {
-      setError((e as Error).message)
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const row = 'grid gap-x-5 gap-y-1 border-t border-line py-3 sm:grid-cols-[minmax(0,220px)_minmax(0,1fr)]'
-  const code = 'overflow-x-auto font-mono text-sm leading-relaxed'
-  const ok = outcome && outcome.status < 400
-  return (
-    <>
-      <section>
-        <h3 className={heading}>보낼 값</h3>
-        <form onSubmit={run} id="run">
-          {endpoint.params.map((p) => (
-            <div key={p.name} className={row}>
-              <label htmlFor={`p-${p.name}`} className="min-w-0 pt-0.5">
-                <span className="block font-semibold wrap-anywhere">{p.name}</span>
-                <span className="block text-sm text-mute">
-                  {p.in}, {p.type}, {p.required ? '필수' : '선택'}
-                </span>
-              </label>
-              <div className="min-w-0">
-                <input
-                  id={`p-${p.name}`}
-                  type={p.name === 'password' ? 'password' : 'text'}
-                  autoComplete="off"
-                  value={values[p.name]}
-                  onChange={(e) => set(p.name, e.target.value)}
-                  aria-describedby={`p-${p.name}-hint`}
-                  className={`${input} !h-11.5 !text-base`}
-                />
-                <p id={`p-${p.name}-hint`} className="mt-1 text-sm text-mute">{p.description}</p>
-              </div>
-            </div>
-          ))}
-          {endpoint.params.length === 0 && <p className="border-t border-line py-3 text-mute">보낼 값이 없습니다.</p>}
-        </form>
-        {byMerchant && (
-          <div className={row}>
-            <label htmlFor="merchant-key" className="pt-2.5 font-semibold">가맹점 비밀 키</label>
-            <div className="min-w-0">
-              <input
-                id="merchant-key"
-                type="password"
-                autoComplete="off"
-                value={merchantKey}
-                onChange={(e) => setMerchantKey(e.target.value)}
-                aria-describedby="merchant-key-hint"
-                className={`${input} !h-11.5 !text-base`}
-              />
-              <p id="merchant-key-hint" className="mt-1 text-sm text-mute">가맹점을 등록할 때 받은 키입니다. 저장하지 않습니다.</p>
-            </div>
-          </div>
-        )}
-        {needsAuth && (
-          <div className={row}>
+          <section className="grid gap-x-5 gap-y-1 border-t-2 border-ink pt-4 sm:grid-cols-[minmax(0,130px)_minmax(0,1fr)]">
             <label htmlFor="caller" className="pt-2.5 font-semibold">실행할 계정</label>
             <div className="flex min-w-0 flex-col gap-3">
               <select id="caller" value={caller} onChange={(e) => setCaller(e.target.value as Caller)} className={`${input} !h-11.5 !text-base`}>
+                <option value="auto">자동 (관리자 API는 관리자, 나머지는 테스트 회원)</option>
                 <option value="member">테스트 회원{member ? ` (${member.email})` : ''}</option>
                 <option value="admin">관리자 ({getSession()?.email}{trial && ', 보기만'})</option>
                 <option value="none">로그인 안 함</option>
               </select>
-              {caller === 'member' &&
+              {(caller === 'auto' || caller === 'member') &&
                 (member ? (
-                  !trial && <button type="button" onClick={() => setMember(undefined)} className="min-h-11 self-start font-semibold text-sea">
-                    다른 회원으로 바꾸기
-                  </button>
+                  <div className="flex flex-wrap items-center gap-x-4 text-[15px]">
+                    <p role="status">{member.email}으로 실행합니다. 계좌번호도 이 회원의 것으로 채웠습니다.</p>
+                    {!trial && (
+                      <button type="button" onClick={() => setMember(undefined)} className="min-h-11 font-semibold text-sea">
+                        다른 회원으로 바꾸기
+                      </button>
+                    )}
+                  </div>
                 ) : trial ? (
-                  <TrialMember onLogin={connect} />
+                  <TrialMember onLogin={setMember} />
                 ) : (
-                  <MemberLogin onLogin={connect} />
+                  <MemberLogin onLogin={setMember} />
                 ))}
+              <p className="text-sm text-mute">
+                GET이 아닌 API를 실행하면 실제로 데이터가 바뀝니다. 가맹점 API는 Authorize의 merchantKey에 비밀 키를 넣어야 실행됩니다.
+              </p>
             </div>
-          </div>
-        )}
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5 border-t border-line pt-4">
-          <button type="submit" form="run" disabled={busy || needsLogin} className={`${primary} min-w-32`}>
-            {busy ? '실행 중' : '실행'}
-          </button>
-          {KEY in values && (
-            <button type="button" onClick={() => set(KEY, crypto.randomUUID())} className={secondary}>
-              새 중복 방지 키 만들기
-            </button>
-          )}
-          <p className="flex-[1_1_200px] text-sm text-mute">
-            {needsLogin
-              ? '테스트 회원으로 로그인하면 실행할 수 있습니다.'
-              : endpoint.method === 'GET'
-                ? '조회만 하므로 데이터가 바뀌지 않습니다.'
-                : '실제로 데이터가 바뀝니다. 테스트 계정으로만 실행하세요.'}
-          </p>
-        </div>
-        <div role="status" className="mt-5">
-          {error && <Alert>{error}</Alert>}
-          {outcome && (
-            <div className="rise bg-deep px-5 py-4 text-white">
-              <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-                <strong className={`text-xl font-bold wrap-anywhere ${ok ? '' : 'text-peach'}`}>
-                  {outcome.status} {ok ? '성공' : (outcome.code ?? '실패')}
-                </strong>
-                <span className="text-sm text-foam">서버가 보낸 결과, {outcome.ms}ms</span>
-              </div>
-              {outcome.replayed && <p className="mt-2 font-mono text-sm wrap-anywhere">Idempotency-Replayed: true</p>}
-              <pre tabIndex={0} aria-label="실행 결과" className={`${code} mt-2.5`}>{outcome.body}</pre>
-            </div>
-          )}
-        </div>
-      </section>
-      {!outcome && (
-        <section>
-          <h3 className={heading}>성공했을 때 결과 예시, {endpoint.success.status}</h3>
-          <pre tabIndex={0} aria-label="성공했을 때 결과 예시" className={`${code} bg-mist px-5 py-4.5`}>
-            {endpoint.success.example || '돌아온 내용이 없습니다.'}
-          </pre>
-        </section>
+          </section>
+          <Suspense fallback={<Loading />}>
+            <SwaggerUi ref={swagger} spec={spec} accounts={accounts} tokenFor={tokenFor} />
+          </Suspense>
+        </Split>
       )}
     </>
   )
@@ -408,8 +224,10 @@ function MemberLogin({ onLogin }: { onLogin: (member: TestMember) => void }) {
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-3 bg-mist p-4">
-      <Field id="test-email" label="테스트 회원 이메일" type="email" autoComplete="off" required value={form.email} onChange={(e) => edit({ email: e.target.value })} />
-      <Field id="test-password" label="비밀번호" type="password" autoComplete="new-password" required value={form.password} onChange={(e) => edit({ password: e.target.value })} />
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field id="test-email" label="테스트 회원 이메일" type="email" autoComplete="off" required value={form.email} onChange={(e) => edit({ email: e.target.value })} />
+        <Field id="test-password" label="비밀번호" type="password" autoComplete="new-password" required value={form.password} onChange={(e) => edit({ password: e.target.value })} />
+      </div>
       {filled && <p className="text-sm text-mute">예시 계정을 넣어 두었습니다. 다른 계정으로 바꿔 써도 됩니다.</p>}
       {state.error && <Alert>{state.error}</Alert>}
       <button type="submit" disabled={state.busy} className={`${secondary} self-start`}>

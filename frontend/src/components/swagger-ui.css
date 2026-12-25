@@ -1,0 +1,9 @@
+/* 화면에 이미 있는 제목과 서버 주소는 숨기고, 글꼴과 여백을 한치 화면에 맞춘다. */
+.api-docs .swagger-ui :is(.info, .schemes-server-container) { display: none !important; }
+.api-docs .swagger-ui .wrapper { padding: 0; }
+.api-docs .swagger-ui .scheme-container { margin: 0; padding: 0 0 8px; box-shadow: none; }
+.api-docs .swagger-ui :is(.opblock-tag, .opblock-summary-description, .opblock-description-wrapper, .renderedMarkdown, .renderedMarkdown p, .btn, label, h4, h5, table, td, th) {
+  font-family: var(--font-sans);
+}
+/* 좁은 화면에서 긴 주소와 예시가 페이지를 옆으로 밀지 않게 한다. */
+.api-docs .swagger-ui .opblock-body { overflow-x: auto; }
