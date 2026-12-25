@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { Link, NavLink, Outlet, useLocation, useOutletContext } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation, useNavigate, useOutletContext } from 'react-router-dom'
 import { api, logout, type Session } from '../api/client'
 import type { Me } from '../api/types'
 import { useLoad } from '../useLoad'
@@ -88,6 +88,9 @@ export default function Layout({ session }: { session: Session }) {
   const unread = useUnread(member)
   const train = useLoad(() => (member ? api<{ enabled: boolean }>('/api/v1/train') : Promise.resolve(null)), [member])
   const { pathname } = useLocation()
+  const navigate = useNavigate()
+  // 스스로 나갔으면 다음에 로그인하는 사람을 보던 화면으로 보내지 않는다.
+  const leave = () => void logout().then(() => navigate('/login', { replace: true }))
   // 이름을 못 불러오면 이메일을 보여준다. 불러오는 동안에는 글자가 바뀌어 보이지 않게 비워 둔다.
   const myName = me.data?.name ?? (me.error ? session.email : null)
   return (
@@ -120,7 +123,7 @@ export default function Layout({ session }: { session: Session }) {
                 </Link>
               )
             )}
-            <button type="button" onClick={() => void logout()} className="min-h-11 shrink-0 text-mute">
+            <button type="button" onClick={leave} className="min-h-11 shrink-0 text-mute">
               {session.trial ? '체험 끝내기' : '로그아웃'}
             </button>
           </div>

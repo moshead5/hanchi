@@ -1,11 +1,13 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { type Session, startTrial } from '../api/client'
+import { withNext } from '../next'
 
 /** 체험 중에 화면 위에 늘 보이는 안내. 회원 화면과 관리자 화면을 오갈 수 있다. */
 export default function TrialBar({ role }: { role: Session['role'] }) {
   const [state, setState] = useState({ busy: false, error: '' })
   const navigate = useNavigate()
+  const { pathname } = useLocation()
   const admin = role === 'ADMIN'
 
   async function change() {
@@ -32,7 +34,7 @@ export default function TrialBar({ role }: { role: Session['role'] }) {
         <button type="button" onClick={change} disabled={state.busy} className={link}>
           {admin ? '회원 화면 보기' : '관리자 화면 보기'}
         </button>
-        <Link to="/signup" className={link}>
+        <Link to={withNext('/signup', pathname)} className={link}>
           회원가입
         </Link>
       </div>
