@@ -64,7 +64,7 @@ export default function Train() {
   )
 }
 
-/** 관리자 계정에는 계좌가 없어 예매할 수 없다. 회원으로 바꾸면 이 주소에 그대로 남아 이어서 예매한다. */
+/** 예매와 결제는 회원만 할 수 있다. 회원으로 바꾸면 이 주소에 그대로 남아 이어서 예매한다. */
 export function TrainForAdmin({ trial }: { trial: boolean }) {
   const [state, setState] = useState({ busy: false, error: '' })
 
@@ -80,7 +80,7 @@ export function TrainForAdmin({ trial }: { trial: boolean }) {
   return (
     <main className="mx-auto flex w-full max-w-150 flex-col items-start gap-5 px-6 pt-8 pb-12">
       <h1 className="text-[34px] leading-tight font-bold">기차표 예매</h1>
-      <p>회원 계정이 필요합니다. 관리자 계정에는 결제할 계좌가 없습니다.</p>
+      <p>회원 계정이 필요합니다. 관리자 계정으로는 예매할 수 없습니다.</p>
       {state.error && <Alert>{state.error}</Alert>}
       <button type="button" onClick={change} disabled={state.busy} className={primary}>
         {trial ? '체험 회원으로 바꾸기' : '로그아웃하고 회원으로 로그인'}
