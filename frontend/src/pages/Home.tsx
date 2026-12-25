@@ -1,22 +1,24 @@
 import { type FormEvent, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { api, ApiError } from '../api/client'
+import { api } from '../api/client'
 import type { Account, AccountDetail, EntryPage } from '../api/types'
+import AmountInput, { FormButtons } from '../components/AmountInput'
 import BalanceChart from '../components/BalanceChart'
 import { useOnArrival } from '../components/Layout'
 import CardPanel from '../components/CardPanel'
+import { ChargeForm, useCharge } from '../components/Charge'
 import Modal from '../components/Modal'
 import Ruler from '../components/Ruler'
 import Sea from '../components/Sea'
 import Squid from '../components/Squid'
-import { Alert, chip, Field, Loading, primary, secondary } from '../components/ui'
-import { accountNo, day, describe, digits, shortWon, time, won } from '../format'
+import { Alert, Field, Loading, secondary } from '../components/ui'
+import { accountNo, day, describe, shortWon, time, won } from '../format'
 import { useAccounts } from '../useAccounts'
 import { useTrial } from '../session'
 import { useLoad } from '../useLoad'
+import { useOpenAccount } from '../useOpenAccount'
 
 const MAX_ACCOUNTS = 3
-const MAX_CHARGE = 1_000_000
 const MAX_DAILY_LIMIT = 10_000_000
 
 export default function Home() {
@@ -30,21 +32,6 @@ export default function Home() {
 
 function Page({ children }: { children: React.ReactNode }) {
   return <main className="mx-auto flex w-full max-w-290 flex-col gap-11 px-6 pt-8 pb-12">{children}</main>
-}
-
-function useOpenAccount(onOpened: (account: Account) => void) {
-  const [state, setState] = useState({ busy: false, error: '' })
-  async function open() {
-    setState({ busy: true, error: '' })
-    try {
-      const account = await api<Account>('/api/v1/accounts', { method: 'POST' })
-      setState({ busy: false, error: '' })
-      onOpened(account)
-    } catch (e) {
-      setState({ busy: false, error: (e as Error).message })
-    }
-  }
-  return { ...state, open }
 }
 
 function FirstAccount({ onOpened }: { onOpened: () => void }) {
@@ -272,112 +259,6 @@ function AccountHome({ account, accounts, select, onChange }: AccountHomeProps) 
   )
 }
 
-const money = (n: number) => (n ? n.toLocaleString('ko-KR') : '')
-
-interface AmountInputProps {
-  id: string
-  label: string
-  hint: string
-  error: boolean
-  amount: number
-  onChange: (amount: number) => void
-  picks: [string, () => void][]
-}
-
-function AmountInput({ id, label, hint, error, amount, onChange, picks }: AmountInputProps) {
-  return (
-    <div className="flex flex-col gap-3">
-      <label htmlFor={id} className="font-semibold">
-        {label}
-      </label>
-      <div className="flex flex-wrap gap-2.5">
-        <div className="flex max-w-85 min-w-0 flex-[1_1_220px] items-center gap-2">
-          <input
-            id={id}
-            autoFocus
-            inputMode="numeric"
-            autoComplete="off"
-            placeholder="0"
-            value={money(amount)}
-            onChange={(e) => onChange(Number(digits(e.target.value, 9)))}
-            aria-invalid={error || undefined}
-            aria-describedby={`${id}-hint`}
-            className="h-12 w-0 min-w-0 flex-1 rounded-sm border border-edge px-3.5 text-xl font-semibold aria-invalid:border-danger"
-          />
-          <span className="font-semibold">원</span>
-        </div>
-        <div className="flex flex-wrap gap-2.5">
-          {picks.map(([name, pick]) => (
-            <button key={name} type="button" onClick={pick} className={`${chip} min-h-12`}>
-              {name}
-            </button>
-          ))}
-        </div>
-      </div>
-      <p id={`${id}-hint`} aria-live="polite" className={`text-[15px] ${error ? 'text-danger' : 'text-mute'}`}>
-        {hint}
-      </p>
-    </div>
-  )
-}
-
-/** 창을 닫아도 결과를 모르는 충전이 이어지도록 상태를 창 밖에 둔다. 새 키로 다시 보내면 두 번 충전될 수 있다. */
-function useCharge(accountNo: string, onDone: (message: string) => void) {
-  const [amount, setAmount] = useState(0)
-  const [key, setKey] = useState(() => crypto.randomUUID())
-  const [busy, setBusy] = useState(false)
-  const [failure, setFailure] = useState<ApiError>()
-  const uncertain = failure?.uncertain ?? false
-
-  // 결과를 모르는 동안에는 금액을 바꾸지 못하게 해, 같은 키로만 다시 보낸다.
-  const change = (next: number) => {
-    if (uncertain || busy) return
-    setAmount(next)
-    setKey(crypto.randomUUID())
-    setFailure(undefined)
-  }
-
-  async function submit(event: FormEvent) {
-    event.preventDefault()
-    setBusy(true)
-    try {
-      await api('/api/v1/charges', { method: 'POST', body: { accountNo, amount }, headers: { 'Idempotency-Key': key } })
-      setAmount(0)
-      setKey(crypto.randomUUID())
-      setFailure(undefined)
-      onDone(`${won(amount)}을 충전했습니다`)
-    } catch (e) {
-      setFailure(e as ApiError)
-      if (!(e as ApiError).uncertain) setKey(crypto.randomUUID())
-    }
-    setBusy(false)
-  }
-
-  return { amount, busy, failure, uncertain, change, submit, reset: () => change(0) }
-}
-
-function ChargeForm({ charge, onCancel }: { charge: ReturnType<typeof useCharge>; onCancel: () => void }) {
-  const { amount, busy, failure, uncertain, change, submit } = charge
-  const over = amount > MAX_CHARGE
-  return (
-    <form onSubmit={submit} className="flex flex-col gap-4">
-      <AmountInput
-        id="charge"
-        label="충전할 금액"
-        amount={amount}
-        onChange={change}
-        error={over}
-        hint={over ? `한 번에 ${won(MAX_CHARGE)}까지 충전할 수 있습니다.` : `한 번에 최대 ${won(MAX_CHARGE)}. 실제 결제는 일어나지 않습니다.`}
-        picks={[10_000, 100_000, 1_000_000].map((n) => [`+${shortWon(n)}`, () => change(amount + n)])}
-      />
-      {failure && !busy && (
-        <Alert>{uncertain ? '충전 결과를 확인하지 못했습니다. 다시 눌러도 한 번만 충전됩니다.' : failure.message}</Alert>
-      )}
-      <FormButtons submit={busy ? '충전하는 중' : uncertain ? '다시 확인' : '충전하기'} disabled={busy || !amount || over} onCancel={onCancel} />
-    </form>
-  )
-}
-
 function LimitForm({ account, onDone, onCancel }: { account: AccountDetail; onDone: (m: string) => void; onCancel: () => void }) {
   const [limit, setLimit] = useState(account.dailyLimit)
   const [password, setPassword] = useState('')
@@ -439,18 +320,5 @@ function LimitForm({ account, onDone, onCancel }: { account: AccountDetail; onDo
       {error && <Alert>{error}</Alert>}
       <FormButtons submit={busy ? '저장하는 중' : '저장'} disabled={busy || invalid || limit === account.dailyLimit} onCancel={onCancel} />
     </form>
-  )
-}
-
-function FormButtons({ submit, disabled, onCancel }: { submit: string; disabled: boolean; onCancel: () => void }) {
-  return (
-    <div className="flex flex-wrap gap-2.5">
-      <button type="submit" disabled={disabled} className={primary}>
-        {submit}
-      </button>
-      <button type="button" onClick={onCancel} className={secondary}>
-        취소
-      </button>
-    </div>
   )
 }
