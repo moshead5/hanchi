@@ -10,6 +10,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.hanchi.MoneyTest;
 import com.hanchi.auth.LoginRequest;
 import com.hanchi.member.SignUpRequest;
+import com.hanchi.payment.ApprovePaymentRequest;
+import com.hanchi.payment.CardService;
+import com.hanchi.payment.CreateMerchantRequest;
+import com.hanchi.payment.MerchantPrincipal;
+import com.hanchi.payment.MerchantService;
+import com.hanchi.payment.PaymentService;
+import com.hanchi.payment.RefundPaymentRequest;
 import com.hanchi.transfer.ReversalService;
 import com.hanchi.transfer.ReverseTransferRequest;
 import com.hanchi.transfer.TransferRequest;
@@ -45,6 +52,15 @@ class SettlementTest extends MoneyTest {
     @Autowired
     TransactionTemplate transaction;
 
+    @Autowired
+    CardService cardService;
+
+    @Autowired
+    MerchantService merchantService;
+
+    @Autowired
+    PaymentService paymentService;
+
     /** 정산은 DB 전체를 다루므로 다른 테스트가 남긴 데이터를 지우고 시작한다. */
     @BeforeEach
     void clear() {
@@ -52,8 +68,9 @@ class SettlementTest extends MoneyTest {
                 "BATCH_STEP_EXECUTION_CONTEXT", "BATCH_STEP_EXECUTION", "BATCH_JOB_EXECUTION_CONTEXT",
                 "BATCH_JOB_EXECUTION_PARAMS", "BATCH_JOB_EXECUTION", "BATCH_JOB_INSTANCE", "admin_audit_log",
                 "idempotency_key", "ledger_entry", "scheduled_transfer_run", "scheduled_transfer",
+                "payment_refund", "payment", "merchant", "payment_card",
                 // 취소 거래가 원래 거래를 가리키므로 나중 것부터 지운다.
-                "ledger_transaction order by id desc", "account where type = 'USER'")) {
+                "ledger_transaction order by id desc", "account where type in ('USER', 'SYSTEM_SALES')")) {
             jdbc.sql("delete from " + table).update();
         }
     }
@@ -114,6 +131,33 @@ class SettlementTest extends MoneyTest {
                 select concat_ws(' ', transfer_count, transfer_amount, reversal_amount, fee_amount, debit_total, credit_total)
                 from daily_settlement where business_date = ?""").param(DAY3).query(String.class).single())
                 .isEqualTo("0 0 30000 -500 30500 30500");
+    }
+
+    @Test
+    @DisplayName("결제와 환불을 보관 계좌까지 마감하고, 결제한 날과 환불한 날에 따로 센다")
+    void settlePayments() throws Exception {
+        User a = user("김한치", 100_000);
+        User admin = admin();
+        String key = merchantService.create(admin.id(), new CreateMerchantRequest("제자리", a.accountNo())).apiKey();
+        MerchantPrincipal merchant = merchantService.authenticate(key).orElseThrow();
+        String card = cardService.issue(a.id(), a.accountNo()).cardNo();
+        String txNo = paymentService.approve(merchant, new ApprovePaymentRequest("1", 30_000L, card)).pgTxId();
+        moveTodayTo(DAY2);
+        paymentService.refund(merchant, new RefundPaymentRequest("1", txNo, 10_000L, "cancel:1"));
+        moveTodayTo(DAY3);
+
+        runner.settlePending();
+
+        assertThat(diffs()).isEmpty();
+        assertThat(statuses()).containsExactly(DAY2 + " COMPLETED", DAY3 + " COMPLETED");
+        assertThat(jdbc.sql("""
+                select concat_ws(' ', charge_amount, transfer_count, payment_amount, refund_amount, debit_total)
+                from daily_settlement order by business_date""").query(String.class).list())
+                .containsExactly("100000 0 30000 0 130000", "0 0 0 10000 10000");
+        getAs(admin, "/api/v1/admin/settlements/" + DAY3)
+                .andExpect(jsonPath("$.settlement.refundAmount").value(10_000))
+                .andExpect(jsonPath("$.memberBalance").value(80_000))
+                .andExpect(jsonPath("$.salesBalance").value(20_000));
     }
 
     @Test

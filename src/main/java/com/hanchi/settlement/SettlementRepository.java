@@ -13,7 +13,7 @@ public class SettlementRepository {
 
     private static final String RESULT_COLUMNS = """
             s.business_date, s.status, s.charge_amount, s.transfer_count, s.transfer_amount, s.reversal_amount,
-            s.fee_amount, s.debit_total, s.credit_total,
+            s.payment_amount, s.refund_amount, s.fee_amount, s.debit_total, s.credit_total,
             (select count(*) from reconciliation_diff d where d.settlement_id = s.id and d.resolved_at is null)
                 as diff_count, s.started_at, s.finished_at""";
 
@@ -82,7 +82,8 @@ public class SettlementRepository {
                 select count(if(a.type = 'USER', 1, null)) as account_count,
                        coalesce(sum(if(a.type = 'SYSTEM_CASH', b.closing, 0)), 0) as cash_balance,
                        coalesce(sum(if(a.type = 'USER', b.closing, 0)), 0) as member_balance,
-                       coalesce(sum(if(a.type = 'SYSTEM_FEE', b.closing, 0)), 0) as fee_balance
+                       coalesce(sum(if(a.type = 'SYSTEM_FEE', b.closing, 0)), 0) as fee_balance,
+                       coalesce(sum(if(a.type = 'SYSTEM_SALES', b.closing, 0)), 0) as sales_balance
                 from account_daily_balance b join account a on a.id = b.account_id
                 where b.business_date = ?""").param(date).query(ClosingTotals.class).single();
     }
@@ -110,11 +111,11 @@ public class SettlementRepository {
     }
 
     record SettlementRow(LocalDate businessDate, SettlementStatus status, long chargeAmount, int transferCount,
-            long transferAmount, long reversalAmount, long feeAmount, long debitTotal, long creditTotal,
+            long transferAmount, long reversalAmount, long paymentAmount, long refundAmount, long feeAmount, long debitTotal, long creditTotal,
             int diffCount, LocalDateTime startedAt, LocalDateTime finishedAt) {
     }
 
-    record ClosingTotals(int accountCount, long cashBalance, long memberBalance, long feeBalance) {
+    record ClosingTotals(int accountCount, long cashBalance, long memberBalance, long feeBalance, long salesBalance) {
     }
 
     record DiffRow(Long id, CheckType checkType, String accountNo, String txNo, long expected, long actual,

@@ -215,7 +215,8 @@ function Detail({ date, onLoaded }: { date: string; onLoaded: (settlement: Settl
                     <p className="text-sm text-mute">{about}</p>
                     {type === 'V4' && (
                       <p className="mt-1 text-sm tabular-nums">
-                        {won(data.cashBalance)} {data.cashBalance === data.memberBalance + data.feeBalance ? '=' : '≠'} 회원 {won(data.memberBalance)} + 수수료 {won(data.feeBalance)}
+                        {won(data.cashBalance)} {data.cashBalance === data.memberBalance + data.feeBalance + data.salesBalance ? '=' : '≠'} 회원 {won(data.memberBalance)} + 수수료 {won(data.feeBalance)}
+                        {data.salesBalance !== 0 && ` + 가맹점에 줄 돈 ${won(data.salesBalance)}`}
                       </p>
                     )}
                   </div>
@@ -269,6 +270,8 @@ function Detail({ date, onLoaded }: { date: string; onLoaded: (settlement: Settl
               ['충전', won(s.chargeAmount)],
               ['송금', `${s.transferCount.toLocaleString('ko-KR')}건, ${won(s.transferAmount)}`],
               ['송금 취소', won(s.reversalAmount)],
+              ...(s.paymentAmount ? [['카드 결제', won(s.paymentAmount)] as [string, string]] : []),
+              ...(s.refundAmount ? [['결제 환불', won(s.refundAmount)] as [string, string]] : []),
               ...(s.feeAmount ? [['수수료', won(s.feeAmount)] as [string, string]] : []),
               ['확인한 계좌', `${data.accountCount.toLocaleString('ko-KR')}개`],
               ['정산한 시각', `${fullDay(s.startedAt)} ${time(s.startedAt)}`],

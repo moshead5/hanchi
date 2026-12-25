@@ -8,6 +8,8 @@ public final class ApiTags {
     public static final String TRANSFER = "충전·송금";
     public static final String NOTIFICATION = "알림";
     public static final String SCHEDULE = "예약 송금·자동이체";
+    public static final String CARD = "체크카드";
+    public static final String PAYMENT = "가맹점 결제";
     public static final String ADMIN = "관리자";
     public static final String SETTLEMENT = "정산";
 

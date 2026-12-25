@@ -47,7 +47,8 @@ public class SecurityConfig {
             "/v3/api-docs"};
     /** 체험 회원이 할 수 있는 변경. 다음 사람이 못 쓰게 되는 일은 넣지 않는다. */
     private static final String[] TRIAL_MEMBER_WRITES = {
-            "/api/v1/charges", "/api/v1/transfers", "/api/v1/notifications/read"};
+            "/api/v1/charges", "/api/v1/transfers", "/api/v1/notifications/read",
+            "/api/v1/accounts/*/card"};
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, JsonMapper jsonMapper,

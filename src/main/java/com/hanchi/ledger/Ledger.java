@@ -73,6 +73,38 @@ public class Ledger {
         return transaction;
     }
 
+    /** 결제한 회원 차변, 판매 대금 보관 계좌 대변. 보관 계좌는 잔액이 없어 잠그지 않는다. */
+    public LedgerTransaction pay(
+            Account payer, Long salesAccountId, String merchantName, long amount, LocalDateTime now) {
+        LedgerTransaction transaction = transactionRepository.save(new LedgerTransaction(
+                txNo(now), TransactionType.PAYMENT, payer.getId(), nameOf(payer), salesAccountId, merchantName,
+                amount, null, now));
+
+        payer.withdraw(amount);
+        entryRepository.saveAll(List.of(
+                new LedgerEntry(transaction, payer.getId(), EntrySide.DEBIT, amount, payer.getBalance()),
+                new LedgerEntry(transaction, salesAccountId, EntrySide.CREDIT, amount, null)));
+        notifier.send(payer.getMemberId(), NotificationType.PAYMENT_APPROVED, transaction.getTxNo(), payer.getId(),
+                "%s에서 %,d원을 결제했습니다.".formatted(merchantName, amount), now);
+        return transaction;
+    }
+
+    /** 판매 대금 보관 계좌 차변, 결제한 회원 대변 */
+    public LedgerTransaction refund(
+            Account payer, Long salesAccountId, String merchantName, long amount, LocalDateTime now) {
+        LedgerTransaction transaction = transactionRepository.save(new LedgerTransaction(
+                txNo(now), TransactionType.REFUND, salesAccountId, merchantName, payer.getId(), nameOf(payer),
+                amount, null, now));
+
+        payer.deposit(amount);
+        entryRepository.saveAll(List.of(
+                new LedgerEntry(transaction, salesAccountId, EntrySide.DEBIT, amount, null),
+                new LedgerEntry(transaction, payer.getId(), EntrySide.CREDIT, amount, payer.getBalance())));
+        notifier.send(payer.getMemberId(), NotificationType.PAYMENT_REFUNDED, transaction.getTxNo(), payer.getId(),
+                "%s에서 결제한 돈 %,d원을 돌려받았습니다.".formatted(merchantName, amount), now);
+        return transaction;
+    }
+
     /**
      * 받은 회원 차변, 보낸 회원 대변. 예전 송금이면 수수료 계좌에서도 빼서 보낸 회원에게 함께 돌려준다.
      * 어느 송금을 취소했는지 알아볼 수 있도록 메모를 그대로 옮긴다.
