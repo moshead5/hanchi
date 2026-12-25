@@ -13,6 +13,8 @@ hanchi:
     public: false
   monitoring:
     prometheus-url: ""
+  train:
+    url: https://jejari.test
   settlement:
     auto: false
   scheduled-transfer:

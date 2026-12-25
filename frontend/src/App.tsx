@@ -13,6 +13,7 @@ import Schedules from './pages/Schedules'
 import ServerStatus from './pages/ServerStatus'
 import Settlements from './pages/Settlements'
 import Simulation from './pages/Simulation'
+import Train from './pages/Train'
 import Transfer from './pages/Transfer'
 import { useSession } from './session'
 
@@ -36,6 +37,7 @@ export default function App() {
         <Route path="/transfer" element={<Transfer />} />
         <Route path="/schedules" element={<Schedules />} />
         <Route path="/history" element={<History />} />
+        <Route path="/train" element={<Train />} />
         <Route path="/notifications" element={<Notifications />} />
         <Route path="/me" element={<Me />} />
       </Route>
