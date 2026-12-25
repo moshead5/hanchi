@@ -37,6 +37,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -108,7 +109,8 @@ class TrialApiTest {
     @DisplayName("체험으로는 허용한 것 말고는 아무것도 바꿀 수 없다. 새로 만든 API도 적기 전에는 막힌다")
     void writesAreBlocked() throws Exception {
         assertThat(allowed(token("USER"), false)).containsExactlyInAnyOrder(
-                "POST /api/v1/charges", "POST /api/v1/transfers", "POST /api/v1/notifications/read");
+                "POST /api/v1/charges", "POST /api/v1/transfers", "POST /api/v1/notifications/read",
+                "POST /api/v1/accounts/{accountNo}/card");
         assertThat(allowed(token("ADMIN"), false)).isEmpty();
     }
 
@@ -238,9 +240,10 @@ class TrialApiTest {
                         continue;
                     }
                     // 권한을 통과해도 아무것도 바뀌지 않도록 틀린 값을 보낸다.
-                    int status = write(token, request(HttpMethod.valueOf(method.name()),
-                            path.replaceAll("\\{\\w+}", "0")), "{}").andReturn().getResponse().getStatus();
-                    if (status != 403) {
+                    MockHttpServletResponse response = write(token, request(HttpMethod.valueOf(method.name()),
+                            path.replaceAll("\\{\\w+}", "0")), "{}").andReturn().getResponse();
+                    // 가맹점 API는 회원의 토큰을 아예 받지 않는다.
+                    if (response.getStatus() != 403 && !response.getContentAsString().contains("MERCHANT_KEY_INVALID")) {
                         allowed.add(api);
                     }
                 }

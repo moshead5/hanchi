@@ -19,10 +19,10 @@ FROM account a
 WHERE a.type = 'USER' AND a.balance <> COALESCE(
     (SELECT e.balance_after FROM ledger_entry e WHERE e.account_id = a.id ORDER BY e.id DESC LIMIT 1), 0)
 UNION ALL
-SELECT '전체 충전액 = 전체 잔액 + 남은 수수료', IF(
+SELECT '전체 충전액 = 전체 잔액 + 남은 수수료 + 지급 전 결제 대금', IF(
     (SELECT COALESCE(SUM(amount), 0) FROM ledger_transaction WHERE type = 'CHARGE')
         = (SELECT COALESCE(SUM(balance), 0) FROM account WHERE type = 'USER')
         + (SELECT COALESCE(SUM(IF(e.side = 'CREDIT', e.amount, -e.amount)), 0)
-           FROM ledger_entry e JOIN account a ON a.id = e.account_id WHERE a.type = 'SYSTEM_FEE'), 0, 1);
+           FROM ledger_entry e JOIN account a ON a.id = e.account_id WHERE a.type IN ('SYSTEM_FEE', 'SYSTEM_SALES')), 0, 1);
 
 SELECT COUNT(*) AS 저장된_송금 FROM ledger_transaction WHERE type = 'TRANSFER';

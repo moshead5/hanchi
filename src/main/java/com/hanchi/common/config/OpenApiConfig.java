@@ -13,7 +13,11 @@ import org.springframework.context.annotation.Configuration;
         description = "가상 머니를 쓰는 학습용 프로젝트입니다. 실제 금융 서비스가 아닙니다."))
 @SecurityScheme(
         name = OpenApiConfig.BEARER, type = SecuritySchemeType.HTTP, scheme = "bearer", bearerFormat = "JWT")
+@SecurityScheme(
+        name = OpenApiConfig.MERCHANT, type = SecuritySchemeType.HTTP, scheme = "bearer",
+        description = "관리자가 가맹점을 등록할 때 받은 비밀 키")
 public class OpenApiConfig {
 
     public static final String BEARER = "bearerAuth";
+    public static final String MERCHANT = "merchantKey";
 }
