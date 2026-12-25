@@ -7,6 +7,7 @@ import App from './App'
 
 const token = (role: string) => `x.${btoa(JSON.stringify({ role }))}.x`
 let requests: string[] = []
+let accounts: { accountNo: string; balance: number; status: string }[] = []
 
 /** 서버 대신 답한다. 이메일이 admin으로 시작하면 관리자다. */
 async function answer(input: string | URL | Request, init?: RequestInit) {
@@ -19,7 +20,12 @@ async function answer(input: string | URL | Request, init?: RequestInit) {
   }
   if (path === '/api/v1/auth/trial') return json({ accessToken: token(body.role === 'ADMIN' ? 'TRIAL_ADMIN' : 'TRIAL'), receiverAccountNo: null })
   if (path === '/api/v1/train') return json({ enabled: true })
-  if (path === '/api/v1/accounts') return json([])
+  if (path === '/api/v1/accounts') {
+    if (init?.method !== 'POST') return json({ accounts })
+    accounts = [{ accountNo: '110000000001', balance: 0, status: 'ACTIVE' }]
+    return json(accounts[0])
+  }
+  if (path === '/api/v1/charges') accounts = accounts.map((a) => ({ ...a, balance: a.balance + body.amount }))
   return json({})
 }
 
@@ -46,8 +52,17 @@ function signIn(email: string) {
   press('로그인')
 }
 
+// jsdom에는 창을 여닫는 기능이 없다.
+HTMLDialogElement.prototype.showModal = function () {
+  this.open = true
+}
+HTMLDialogElement.prototype.close = function () {
+  this.open = false
+}
+
 beforeEach(() => {
   requests = []
+  accounts = []
   vi.stubGlobal('fetch', answer)
 })
 afterEach(async () => {
@@ -73,6 +88,19 @@ test('회원가입으로 옮겨 가도 가입한 뒤 기차표로 돌아간다',
   press('가입하고 시작하기')
   await trainPage()
   expect(requests).toContain('/api/v1/members')
+})
+
+test('계좌가 없는 새 회원은 기차표 화면에서 계좌를 만들고 충전해 이어간다', async () => {
+  open('/train')
+  signIn('new@test.com')
+  fireEvent.click(await screen.findByRole('button', { name: '계좌 만들기' }))
+  fireEvent.click(await screen.findByRole('button', { name: '충전' }))
+  type('충전할 금액', '100000')
+  press('충전하기')
+  await screen.findByText('100,000원을 충전했습니다')
+  await screen.findByRole('option', { name: /100,000원/ })
+  expect(where()).toBe('/train')
+  screen.getByRole('button', { name: '예매하러 가기' })
 })
 
 test('체험을 시작해도 기차표로 돌아간다', async () => {
