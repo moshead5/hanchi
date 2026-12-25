@@ -1,15 +1,17 @@
 import { type FormEvent, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { login, publicApi, type Session, startTrial } from '../api/client'
 import { Logo } from '../components/Layout'
 import Sea from '../components/Sea'
 import Squid from '../components/Squid'
 import { Alert, Field, primary, secondary } from '../components/ui'
+import { safePath, withNext } from '../next'
 
 export default function Login({ signup = false }: { signup?: boolean }) {
   const [form, setForm] = useState({ name: '', email: '', password: '' })
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const next = safePath(useSearchParams()[0].get('next'))
   const bind = (key: keyof typeof form) => ({
     id: key,
     required: true,
@@ -90,7 +92,7 @@ export default function Login({ signup = false }: { signup?: boolean }) {
           </button>
           <p className="text-[15px] text-mute">
             {signup ? '이미 가입했나요? ' : '처음이신가요? '}
-            <Link to={signup ? '/login' : '/signup'} className="font-semibold text-sea">
+            <Link to={withNext(signup ? '/login' : '/signup', next)} className="font-semibold text-sea">
               {signup ? '로그인' : '회원가입'}
             </Link>
           </p>
