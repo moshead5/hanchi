@@ -56,9 +56,13 @@ export function setSession(next: Session | null) {
   listeners.forEach((listener) => listener())
 }
 
-export function roleOf(accessToken: string): Session['role'] {
+function claimsOf(accessToken: string): { role?: string; exp?: number } {
   const payload = accessToken.split('.')[1] ?? ''
-  const claims = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/')))
+  return JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/')))
+}
+
+export function roleOf(accessToken: string): Session['role'] {
+  const claims = claimsOf(accessToken)
   return claims.role === 'ADMIN' || claims.role === 'TRIAL_ADMIN' ? 'ADMIN' : 'MEMBER'
 }
 
@@ -144,6 +148,13 @@ export async function authorized(path: string, options: RequestOptions = {}): Pr
   return send(path, options, session?.accessToken)
 }
 
+/** 직접 요청을 보내지 않는 곳(Swagger UI)에 줄 토큰. 곧 만료되면 먼저 재발급받는다. */
+export async function freshToken(): Promise<string | undefined> {
+  const expires = session ? claimsOf(session.accessToken).exp : undefined
+  if (expires !== undefined && expires * 1000 - Date.now() < 30_000) await refresh()
+  return session?.accessToken
+}
+
 export async function api<T>(path: string, options?: RequestOptions): Promise<T> {
   return read<T>(await authorized(path, options))
 }
@@ -152,8 +163,6 @@ export async function api<T>(path: string, options?: RequestOptions): Promise<T>
 export async function publicApi<T>(path: string, options: RequestOptions = {}, token?: string): Promise<T> {
   return read<T>(await send(path, options, token))
 }
-
-export const rawRequest = send
 
 export async function login(email: string, password: string) {
   const tokens = await publicApi<Tokens>('/api/v1/auth/login', { method: 'POST', body: { email, password } })
