@@ -109,6 +109,15 @@ test('체험을 시작해도 기차표로 돌아간다', async () => {
   await trainPage()
 })
 
+test('제자리가 본인 확인을 하러 보내면 로그인한 뒤에도 확인하는 화면이 나온다', async () => {
+  accounts = [{ accountNo: '110000000001', balance: 0, status: 'ACTIVE' }]
+  open('/train?check=1')
+  press('체험 계정으로 둘러보기')
+  await screen.findByRole('heading', { name: '본인 확인' })
+  await screen.findByRole('button', { name: '확인하고 돌아가기' })
+  expect(screen.queryByText(/새 승객으로 시작/)).toBeNull()
+})
+
 test('다른 사이트 주소는 받지 않고 홈으로 간다', async () => {
   open('/login?next=%2F%5Cevil.test')
   signIn('member@test.com')
