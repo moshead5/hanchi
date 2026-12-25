@@ -110,7 +110,7 @@ class TrialApiTest {
     void writesAreBlocked() throws Exception {
         assertThat(allowed(token("USER"), false)).containsExactlyInAnyOrder(
                 "POST /api/v1/charges", "POST /api/v1/transfers", "POST /api/v1/notifications/read",
-                "POST /api/v1/accounts/{accountNo}/card");
+                "POST /api/v1/accounts/{accountNo}/card", "POST /api/v1/accounts/{accountNo}/train-login");
         assertThat(allowed(token("ADMIN"), false)).isEmpty();
     }
 
