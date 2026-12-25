@@ -1,4 +1,5 @@
 import { type FormEvent, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { api, logout, startTrial } from '../api/client'
 import type { Account } from '../api/types'
 import AccountSelect from '../components/AccountSelect'
@@ -13,16 +14,20 @@ import { useOpenAccount } from '../useOpenAccount'
 /**
  * 제자리로 넘어간다. 거기서 다시 로그인하거나 카드번호를 넣지 않아도 된다.
  * 새 회원이 다른 화면에 다녀오느라 예매가 끊기지 않게, 계좌 만들기와 충전도 여기서 한다.
+ * 제자리가 결제 전에 본인 확인을 하러 보낸 경우(?check=1)에는 확인하고 결제 화면으로 돌아간다고 알린다.
  */
 export default function Train() {
   const { accounts, error, selected, select, reload } = useAccounts()
   const { busy, error: openError, open } = useOpenAccount(reload)
+  const check = useSearchParams()[0].get('check') === '1'
   return (
     <main className="mx-auto flex w-full max-w-150 flex-col gap-7 px-6 pt-8 pb-12">
       <div className="flex flex-col gap-2">
-        <h1 className="text-[34px] leading-tight font-bold">기차표 예매</h1>
+        <h1 className="text-[34px] leading-tight font-bold">{check ? '본인 확인' : '기차표 예매'}</h1>
         <p className="text-mute">
-          열차 예매 서비스 제자리로 이동합니다. 다시 로그인하지 않아도 되고, 고른 계좌의 체크카드로 결제합니다.
+          {check
+            ? '제자리에서 결제하기 전에 한치 회원 본인인지 확인합니다. 확인하면 결제하던 화면으로 돌아갑니다.'
+            : '열차 예매 서비스 제자리로 이동합니다. 다시 로그인하지 않아도 되고, 고른 계좌의 체크카드로 결제합니다.'}
         </p>
       </div>
       {error && <Alert onRetry={reload}>{error}</Alert>}
@@ -37,20 +42,21 @@ export default function Train() {
         </div>
       )}
       {accounts && selected && (
-        <Leave key={selected.accountNo} account={selected} accounts={accounts} select={select} onCharged={reload} />
+        <Leave key={selected.accountNo} check={check} account={selected} accounts={accounts} select={select} onCharged={reload} />
       )}
     </main>
   )
 }
 
 interface LeaveProps {
+  check: boolean
   account: Account
   accounts: Account[]
   select: (accountNo: string) => void
   onCharged: () => void
 }
 
-function Leave({ account, accounts, select, onCharged }: LeaveProps) {
+function Leave({ check, account, accounts, select, onCharged }: LeaveProps) {
   const trial = !!useTrial()
   const [state, setState] = useState({ busy: false, error: '' })
   const [charging, setCharging] = useState(false)
@@ -95,12 +101,12 @@ function Leave({ account, accounts, select, onCharged }: LeaveProps) {
         </span>
         {state.error && <Alert>{state.error}</Alert>}
         <button type="submit" disabled={state.busy} className={`${primary} min-h-13 text-[17px]`}>
-          {state.busy ? '이동하는 중' : '예매하러 가기'}
+          {state.busy ? '이동하는 중' : check ? '확인하고 돌아가기' : '예매하러 가기'}
         </button>
         <ul className="flex flex-col gap-1.5 border-t border-line pt-4 text-[15px] text-mute">
           <li>제자리에는 회원 번호, 이름, 체크카드 번호만 전달합니다.</li>
           <li>결제와 환불은 한치의 거래 내역에 바로 나옵니다.</li>
-          {trial && <li>체험에서는 들어갈 때마다 새 승객으로 시작합니다. 지난번에 산 표는 다시 보이지 않습니다.</li>}
+          {trial && !check && <li>체험에서는 들어갈 때마다 새 승객으로 시작합니다. 지난번에 산 표는 다시 보이지 않습니다.</li>}
         </ul>
       </form>
       {charging && (
