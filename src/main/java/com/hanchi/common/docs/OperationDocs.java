@@ -1,5 +1,6 @@
 package com.hanchi.common.docs;
 
+import com.hanchi.common.config.OpenApiConfig;
 import com.hanchi.common.error.ErrorCode;
 import com.hanchi.common.error.ErrorResponse;
 import io.swagger.v3.core.converter.ModelConverters;
@@ -19,7 +20,7 @@ import org.springframework.web.method.HandlerMethod;
 
 /**
  * 오류 응답과 필요한 권한을 코드에서 읽어 API 문서에 넣는다. 문서에 같은 내용을 따로 적지 않게 하기 위해서다.
- * 권한은 관리자 화면이 읽을 수 있도록 x-permission에 PUBLIC, MEMBER, ADMIN 중 하나로 넣는다.
+ * 권한은 관리자 화면이 읽을 수 있도록 x-permission에 PUBLIC, MEMBER, ADMIN, MERCHANT 중 하나로 넣는다.
  */
 @Component
 class OperationDocs implements OperationCustomizer, OpenApiCustomizer {
@@ -51,13 +52,16 @@ class OperationDocs implements OperationCustomizer, OpenApiCustomizer {
             List<?> security = operation.getSecurity();
             boolean admin = path.startsWith(ADMIN_PATH);
             boolean authenticated = admin || (security != null && !security.isEmpty());
+            boolean merchant = security != null && operation.getSecurity().stream()
+                    .anyMatch(requirement -> requirement.containsKey(OpenApiConfig.MERCHANT));
             if (authenticated) {
-                addError(operation, ErrorCode.UNAUTHORIZED);
+                addError(operation, merchant ? ErrorCode.MERCHANT_KEY_INVALID : ErrorCode.UNAUTHORIZED);
             }
             if (admin) {
                 addError(operation, ErrorCode.FORBIDDEN);
             }
-            operation.addExtension("x-permission", admin ? "ADMIN" : authenticated ? "MEMBER" : "PUBLIC");
+            operation.addExtension("x-permission",
+                    admin ? "ADMIN" : merchant ? "MERCHANT" : authenticated ? "MEMBER" : "PUBLIC");
         }
     }
 

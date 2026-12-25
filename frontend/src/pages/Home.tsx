@@ -4,6 +4,7 @@ import { api, ApiError } from '../api/client'
 import type { Account, AccountDetail, EntryPage } from '../api/types'
 import BalanceChart from '../components/BalanceChart'
 import { useOnArrival } from '../components/Layout'
+import CardPanel from '../components/CardPanel'
 import Modal from '../components/Modal'
 import Ruler from '../components/Ruler'
 import Sea from '../components/Sea'
@@ -126,7 +127,7 @@ function AccountHome({ account, accounts, select, onChange }: AccountHomeProps) 
             </div>
             <div className="flex flex-wrap gap-3">
               {frozen ? (
-                <p className="font-semibold text-peach">정지된 계좌라 송금과 충전을 할 수 없습니다.</p>
+                <p className="font-semibold text-peach">정지된 계좌라 송금, 결제, 충전을 할 수 없습니다.</p>
               ) : (
                 <>
                   <Link to={`/transfer${link}`} className={`${secondary} min-h-13 min-w-32 text-[17px]`}>
@@ -147,8 +148,8 @@ function AccountHome({ account, accounts, select, onChange }: AccountHomeProps) 
 
           <div className="flex flex-col gap-2">
             <div className="flex flex-wrap justify-between gap-x-4 gap-y-1">
-              <span>{detail.remainingLimit > 0 ? `오늘 ${won(used)}을 보냈습니다` : '오늘 한도를 모두 썼습니다'}</span>
-              <span className="font-semibold">{won(detail.remainingLimit)} 더 보낼 수 있음</span>
+              <span>{detail.remainingLimit > 0 ? `오늘 ${won(used)}을 썼습니다` : '오늘 한도를 모두 썼습니다'}</span>
+              <span className="font-semibold">{won(detail.remainingLimit)} 더 쓸 수 있음</span>
             </div>
             <div
               role="img"
@@ -168,7 +169,7 @@ function AccountHome({ account, accounts, select, onChange }: AccountHomeProps) 
             </div>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
               <span>
-                1일 송금 한도 <strong className="font-semibold">{won(detail.dailyLimit)}</strong>
+                1일 송금·결제 한도 <strong className="font-semibold">{won(detail.dailyLimit)}</strong>
               </span>
               <button
                 type="button"
@@ -193,7 +194,7 @@ function AccountHome({ account, accounts, select, onChange }: AccountHomeProps) 
         </Modal>
       )}
       {panel === 'limit' && (
-        <Modal title="1일 송금 한도 바꾸기" onClose={() => setPanel(undefined)}>
+        <Modal title="1일 송금·결제 한도 바꾸기" onClose={() => setPanel(undefined)}>
           <LimitForm account={detail} onDone={done} onCancel={() => setPanel(undefined)} />
         </Modal>
       )}
@@ -235,33 +236,36 @@ function AccountHome({ account, accounts, select, onChange }: AccountHomeProps) 
             </ul>
           </section>
 
-          <section className="flex min-w-0 flex-[1_1_320px] flex-col gap-3 border-t-2 border-ink pt-4.5">
-            <h2 className="text-xl font-semibold">다른 계좌</h2>
-            {accounts.length === 1 && <p className="text-mute">계좌가 하나 있습니다.</p>}
-            <ul>
-              {accounts
-                .filter((a) => a.accountNo !== account.accountNo)
-                .map((a) => (
-                  <li key={a.accountNo}>
-                    <button
-                      type="button"
-                      onClick={() => select(a.accountNo)}
-                      className="flex min-h-12 w-full items-center justify-between gap-3 border-b border-line text-left hover:bg-mist"
-                    >
-                      <span className="text-mute">{accountNo(a.accountNo)}</span>
-                      <span className="font-semibold tabular-nums">{won(a.balance)}</span>
-                    </button>
-                  </li>
-                ))}
-            </ul>
-            {openError && <Alert>{openError}</Alert>}
-            {accounts.length < MAX_ACCOUNTS && (
-              <button type="button" onClick={open} disabled={trial || busy} className={secondary}>
-                {busy ? '만드는 중' : '계좌 만들기'}
-              </button>
-            )}
-            <p className="text-sm text-mute">계좌는 {MAX_ACCOUNTS}개까지 만들 수 있습니다.</p>
-          </section>
+          <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-11">
+            <CardPanel accountNo={account.accountNo} />
+            <section className="flex flex-col gap-3 border-t-2 border-ink pt-4.5">
+              <h2 className="text-xl font-semibold">다른 계좌</h2>
+              {accounts.length === 1 && <p className="text-mute">계좌가 하나 있습니다.</p>}
+              <ul>
+                {accounts
+                  .filter((a) => a.accountNo !== account.accountNo)
+                  .map((a) => (
+                    <li key={a.accountNo}>
+                      <button
+                        type="button"
+                        onClick={() => select(a.accountNo)}
+                        className="flex min-h-12 w-full items-center justify-between gap-3 border-b border-line text-left hover:bg-mist"
+                      >
+                        <span className="text-mute">{accountNo(a.accountNo)}</span>
+                        <span className="font-semibold tabular-nums">{won(a.balance)}</span>
+                      </button>
+                    </li>
+                  ))}
+              </ul>
+              {openError && <Alert>{openError}</Alert>}
+              {accounts.length < MAX_ACCOUNTS && (
+                <button type="button" onClick={open} disabled={trial || busy} className={secondary}>
+                  {busy ? '만드는 중' : '계좌 만들기'}
+                </button>
+              )}
+              <p className="text-sm text-mute">계좌는 {MAX_ACCOUNTS}개까지 만들 수 있습니다.</p>
+            </section>
+          </div>
         </div>
       </Page>
     </>

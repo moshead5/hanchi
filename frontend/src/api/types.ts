@@ -19,10 +19,16 @@ export interface AccountDetail extends Account {
   remainingLimit: number
 }
 
+export interface Card {
+  cardNo: string
+  status: 'ACTIVE' | 'FROZEN'
+  issuedAt: string
+}
+
 export interface Entry {
   entryId: number
   txNo: string
-  txType: 'CHARGE' | 'TRANSFER' | 'REVERSAL'
+  txType: 'CHARGE' | 'TRANSFER' | 'REVERSAL' | 'PAYMENT' | 'REFUND'
   side: 'DEBIT' | 'CREDIT'
   amount: number
   /** 수수료를 없애기 전의 거래에만 0보다 큰 값이 있다. */
@@ -142,6 +148,8 @@ export interface AuditLog {
     | 'DIFF_RESOLVE'
     | 'TRANSFER_REVERSAL'
     | 'TRANSFER_SIMULATION'
+    | 'MERCHANT_CREATE'
+    | 'MERCHANT_KEY_REISSUE'
   adminId: number
   adminName: string
   /** 정산 기록에는 회원이 없다. */
@@ -169,6 +177,8 @@ export interface Settlement {
   transferCount: number
   transferAmount: number
   reversalAmount: number
+  paymentAmount: number
+  refundAmount: number
   feeAmount: number
   debitTotal: number
   creditTotal: number
@@ -195,6 +205,8 @@ export interface SettlementDetail {
   cashBalance: number
   memberBalance: number
   feeBalance: number
+  /** 가맹점에 아직 지급하지 않은 결제 대금 */
+  salesBalance: number
   diffs: Diff[]
 }
 

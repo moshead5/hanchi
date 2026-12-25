@@ -127,7 +127,7 @@ public class TransferService {
         if (from.getBalance() < request.amount()) {
             throw new BusinessException(ErrorCode.INSUFFICIENT_BALANCE);
         }
-        long usedToday = transactionRepository.sumTransferred(from.getId(), now.toLocalDate());
+        long usedToday = transactionRepository.sumSpent(from.getId(), now.toLocalDate());
         if (usedToday + request.amount() > from.getDailyLimit()) {
             throw new BusinessException(ErrorCode.DAILY_LIMIT_EXCEEDED);
         }
@@ -155,7 +155,8 @@ public class TransferService {
         // 수수료는 보낸 사람만 냈다. 취소 거래에서는 돌려받는 쪽이 그 사람이다.
         boolean reversal = transaction.getType() == TransactionType.REVERSAL;
         boolean paidFee = memberId.equals(reversal ? toMemberId : fromMemberId);
-        String counterpartyName = NameMasker.mask(sent ? transaction.getToName() : transaction.getFromName());
+        String name = sent ? transaction.getToName() : transaction.getFromName();
+        String counterpartyName = transaction.getType().withMerchant() ? name : NameMasker.mask(name);
         return new TransactionResponse(transaction.getTxNo(), transaction.getType(), transaction.getAmount(),
                 paidFee ? transaction.getFee() : 0, sent ? TransferDirection.OUT : TransferDirection.IN,
                 counterpartyName, transactionRepository.existsByOriginalTxId(transaction.getId()),

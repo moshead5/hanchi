@@ -16,10 +16,10 @@ public interface LedgerTransactionRepository extends JpaRepository<LedgerTransac
 
     boolean existsByOriginalTxId(Long originalTxId);
 
-    /** 그날 보낸 금액. 나중에 취소한 송금은 그대로 포함한다. */
+    /** 그날 보내거나 결제한 금액. 나중에 취소한 송금과 환불받은 결제는 그대로 포함한다. */
     @Query("""
             select coalesce(sum(t.amount), 0) from LedgerTransaction t
             where t.fromAccountId = :accountId and t.businessDate = :businessDate
-              and t.type = com.hanchi.ledger.TransactionType.TRANSFER""")
-    long sumTransferred(Long accountId, LocalDate businessDate);
+              and t.type in (com.hanchi.ledger.TransactionType.TRANSFER, com.hanchi.ledger.TransactionType.PAYMENT)""")
+    long sumSpent(Long accountId, LocalDate businessDate);
 }

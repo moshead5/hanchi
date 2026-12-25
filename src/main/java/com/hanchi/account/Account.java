@@ -65,6 +65,16 @@ public class Account {
         return account;
     }
 
+    /** 가맹점의 판매 대금 보관 계좌. 결제가 몰려도 줄을 서지 않도록 잔액 없이 원장에만 적는다. */
+    static Account openSales(String accountNo, LocalDateTime now) {
+        Account account = new Account();
+        account.accountNo = accountNo;
+        account.type = AccountType.SYSTEM_SALES;
+        account.status = AccountStatus.ACTIVE;
+        account.createdAt = now;
+        return account;
+    }
+
     public void deposit(long amount) {
         balance += amount;
     }
