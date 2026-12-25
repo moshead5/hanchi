@@ -272,6 +272,7 @@ function Detail({ date, onLoaded }: { date: string; onLoaded: (settlement: Settl
               ['송금 취소', won(s.reversalAmount)],
               ...(s.paymentAmount ? [['카드 결제', won(s.paymentAmount)] as [string, string]] : []),
               ...(s.refundAmount ? [['결제 환불', won(s.refundAmount)] as [string, string]] : []),
+              ...(s.payoutAmount ? [['가맹점에 지급', won(s.payoutAmount)] as [string, string]] : []),
               ...(s.feeAmount ? [['수수료', won(s.feeAmount)] as [string, string]] : []),
               ['확인한 계좌', `${data.accountCount.toLocaleString('ko-KR')}개`],
               ['정산한 시각', `${fullDay(s.startedAt)} ${time(s.startedAt)}`],

@@ -28,7 +28,7 @@ export interface Card {
 export interface Entry {
   entryId: number
   txNo: string
-  txType: 'CHARGE' | 'TRANSFER' | 'REVERSAL' | 'PAYMENT' | 'REFUND'
+  txType: 'CHARGE' | 'TRANSFER' | 'REVERSAL' | 'PAYMENT' | 'REFUND' | 'PAYOUT'
   side: 'DEBIT' | 'CREDIT'
   amount: number
   /** 수수료를 없애기 전의 거래에만 0보다 큰 값이 있다. */
@@ -179,6 +179,7 @@ export interface Settlement {
   reversalAmount: number
   paymentAmount: number
   refundAmount: number
+  payoutAmount: number
   feeAmount: number
   debitTotal: number
   creditTotal: number

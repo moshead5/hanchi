@@ -6,6 +6,7 @@ import com.hanchi.common.config.TimeConfig;
 import com.hanchi.common.db.LockRetry;
 import com.hanchi.common.error.BusinessException;
 import com.hanchi.common.error.ErrorCode;
+import com.hanchi.payment.PayoutService;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDate;
@@ -43,6 +44,7 @@ public class SettlementRunner implements DisposableBean {
 
     private final SettlementRepository repository;
     private final AuditRecorder auditRecorder;
+    private final PayoutService payoutService;
     private final LockRetry lockRetry;
     private final JobOperator jobOperator;
     private final JobRepository jobRepository;
@@ -54,11 +56,12 @@ public class SettlementRunner implements DisposableBean {
     /** 관리자가 요청해 RUNNING으로 바꿨지만 아직 끝나지 않은 정산 수 */
     private int requested;
 
-    SettlementRunner(SettlementRepository repository, AuditRecorder auditRecorder, LockRetry lockRetry,
-            JobOperator jobOperator, JobRepository jobRepository, Job settlementJob, Clock clock,
+    SettlementRunner(SettlementRepository repository, AuditRecorder auditRecorder, PayoutService payoutService,
+            LockRetry lockRetry, JobOperator jobOperator, JobRepository jobRepository, Job settlementJob, Clock clock,
             @Value("${hanchi.settlement.auto}") boolean auto) {
         this.repository = repository;
         this.auditRecorder = auditRecorder;
+        this.payoutService = payoutService;
         this.lockRetry = lockRetry;
         this.jobOperator = jobOperator;
         this.jobRepository = jobRepository;
@@ -104,6 +107,9 @@ public class SettlementRunner implements DisposableBean {
                     return;
                 }
             }
+            // 안 맞는 날이 있으면 그 원인을 확인할 때까지 대금도 지급하지 않는다.
+            repository.findLatest().filter(latest -> latest.status() == SettlementStatus.COMPLETED)
+                    .ifPresent(latest -> payoutService.payAll(latest.businessDate()));
         } catch (BusinessException e) {
             log.info("정산을 미룹니다. 이유={}", e.errorCode());
         } catch (RuntimeException e) {

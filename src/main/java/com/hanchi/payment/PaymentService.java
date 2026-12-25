@@ -13,6 +13,7 @@ import com.hanchi.ledger.LedgerTransaction;
 import com.hanchi.ledger.LedgerTransactionRepository;
 import com.hanchi.member.MemberService;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Optional;
 import java.util.function.Supplier;
@@ -32,8 +33,11 @@ public class PaymentService {
 
     static final String CARD_NOT_FOUND = "CARD_NOT_FOUND";
 
+    private static final int PAGE_SIZE = 500;
+
     private final PaymentRepository paymentRepository;
     private final PaymentRefundRepository refundRepository;
+    private final PaymentRecords records;
     private final PaymentCardRepository cardRepository;
     private final AccountRepository accountRepository;
     private final LedgerTransactionRepository transactionRepository;
@@ -45,11 +49,12 @@ public class PaymentService {
     private final Clock clock;
 
     PaymentService(PaymentRepository paymentRepository, PaymentRefundRepository refundRepository,
-            PaymentCardRepository cardRepository, AccountRepository accountRepository,
+            PaymentRecords records, PaymentCardRepository cardRepository, AccountRepository accountRepository,
             LedgerTransactionRepository transactionRepository, Ledger ledger, MemberService memberService,
             AccountGate accountGate, LockRetry lockRetry, PolicyProperties policy, Clock clock) {
         this.paymentRepository = paymentRepository;
         this.refundRepository = refundRepository;
+        this.records = records;
         this.cardRepository = cardRepository;
         this.accountRepository = accountRepository;
         this.transactionRepository = transactionRepository;
@@ -80,6 +85,10 @@ public class PaymentService {
                         ? new PaymentResponse("APPROVED", txNo(payment.getTransactionId()), null)
                         : new PaymentResponse("FAILED", null, payment.getReason()))
                 .orElseGet(() -> new PaymentResponse("NOT_FOUND", null, null));
+    }
+
+    public PaymentRecordListResponse list(MerchantPrincipal merchant, LocalDate date, long cursor) {
+        return PaymentRecordListResponse.of(records.find(merchant, date, cursor, PAGE_SIZE + 1), PAGE_SIZE);
     }
 
     /** 결제를 처리하는 중이면 그 결과가 나올 때까지 유니크 제약에서 기다린다. */
