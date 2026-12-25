@@ -6,7 +6,7 @@ vi.stubGlobal('sessionStorage', {
   setItem: (k: string, v: string) => store.set(k, v),
   removeItem: (k: string) => store.delete(k),
 })
-const { api, ApiError, changePassword, getSession, logout, setSession, startTrial } = await import('./client')
+const { api, ApiError, changePassword, freshToken, getSession, logout, setSession, startTrial } = await import('./client')
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status })
 const tokenOf = (init?: RequestInit) => (init?.headers as Record<string, string>).Authorization
@@ -126,5 +126,18 @@ describe('체험', () => {
     await logout()
     expect(paths).toEqual([])
     expect(getSession()).toBeNull()
+  })
+})
+
+describe('freshToken', () => {
+  const token = (secondsLeft: number) => `h.${btoa(JSON.stringify({ role: 'ADMIN', exp: Date.now() / 1000 + secondsLeft }))}.s`
+
+  it('곧 만료되면 재발급받은 토큰을 주고, 넉넉하면 그대로 준다', async () => {
+    const next = token(900)
+    server(() => json(200, { accessToken: next, refreshToken: 'r2', expiresIn: 900 }))
+    setSession({ email: 'a@example.com', role: 'ADMIN', accessToken: token(10), refreshToken: 'r1' })
+    expect(await freshToken()).toBe(next)
+    expect(await freshToken()).toBe(next)
+    expect(refreshCalls).toBe(1)
   })
 })
