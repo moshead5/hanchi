@@ -1,6 +1,7 @@
 package com.hanchi.payment;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -10,6 +11,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.hanchi.MoneyTest;
 import com.hanchi.auth.LoginRequest;
 import com.jayway.jsonpath.JsonPath;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -85,6 +88,30 @@ class PaymentTest extends MoneyTest {
         assertThat(jdbc.sql("select type from notification where member_id = ? order by id").param(payer.id())
                 .query(String.class).list()).containsExactly("PAYMENT_APPROVED", "PAYMENT_REFUNDED");
         assertSales(50_000);
+    }
+
+    @Test
+    @DisplayName("하루치 목록에는 그 가맹점의 결제와 환불만 처리한 순서대로 나온다")
+    void records() throws Exception {
+        String card = cardOf(user("김한치", 10_000));
+        String first = pay("1", 3_000, card).pgTxId();
+        pay("declined", 3_000_000, card);
+        String refund = refund("1", first, 1_000, "cancel:1").refundTxId();
+        String second = pay("2", 500, card).pgTxId();
+        MerchantPrincipal other = merchantService.authenticate(merchantService
+                .create(owner.id(), new CreateMerchantRequest("다른 가게", owner.accountNo())).apiKey()).orElseThrow();
+        paymentService.approve(other, new ApprovePaymentRequest("1", 700L, card));
+
+        String today = LocalDate.now(ZoneId.of("Asia/Seoul")).toString();
+        send(get("/api/v1/payments?date=" + today)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.records[*].txId", contains(first, refund, second)))
+                .andExpect(jsonPath("$.records[1].type").value("REFUND"))
+                .andExpect(jsonPath("$.records[1].orderId").value("1"))
+                .andExpect(jsonPath("$.records[1].refundKey").value("cancel:1"))
+                .andExpect(jsonPath("$.records[1].amount").value(1_000))
+                .andExpect(jsonPath("$.nextCursor").isEmpty());
+        send(get("/api/v1/payments?date=2020-01-01")).andExpect(jsonPath("$.records", hasSize(0)));
+        send(get("/api/v1/payments?date=abc")).andExpect(status().isBadRequest());
     }
 
     @Test

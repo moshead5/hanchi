@@ -10,12 +10,14 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Pattern;
+import java.time.LocalDate;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /** 회원이 아니라 가맹점 서버가 부른다. 비밀 키는 PaymentSecurityConfig가 확인한다. */
@@ -52,6 +54,16 @@ public class PaymentController {
             @Parameter(description = "가맹점의 주문번호")
             @PathVariable @Pattern(regexp = ID, message = ID_MESSAGE) String orderId) {
         return paymentService.get(merchant, orderId);
+    }
+
+    @Operation(summary = "하루치 결제와 환불",
+            description = "그날 처리한 결제와 환불을 500건씩 준다. 가맹점이 자기 기록과 매일 대조하는 데 쓴다.")
+    @ApiErrors(ErrorCode.INVALID_REQUEST)
+    @GetMapping("/payments")
+    public PaymentRecordListResponse list(@AuthenticationPrincipal MerchantPrincipal merchant,
+            @Parameter(description = "날짜(한국 시각). 예: 2027-01-10") @RequestParam LocalDate date,
+            @Parameter(description = "이전 응답의 nextCursor") @RequestParam(defaultValue = "0") long cursor) {
+        return paymentService.list(merchant, date, cursor);
     }
 
     @Operation(summary = "결제 막기",

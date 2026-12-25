@@ -20,7 +20,7 @@ class SchemaTest extends IntegrationTest {
                         "ledger_entry", "idempotency_key", "outbox_event", "notification", "daily_settlement",
                         "account_daily_balance", "reconciliation_diff", "admin_audit_log",
                         "scheduled_transfer", "scheduled_transfer_run",
-                        "payment_card", "merchant", "payment", "payment_refund");
+                        "payment_card", "merchant", "payment", "payment_refund", "merchant_payout");
     }
 
     @Test

@@ -13,7 +13,7 @@ public class SettlementRepository {
 
     private static final String RESULT_COLUMNS = """
             s.business_date, s.status, s.charge_amount, s.transfer_count, s.transfer_amount, s.reversal_amount,
-            s.payment_amount, s.refund_amount, s.fee_amount, s.debit_total, s.credit_total,
+            s.payment_amount, s.refund_amount, s.payout_amount, s.fee_amount, s.debit_total, s.credit_total,
             (select count(*) from reconciliation_diff d where d.settlement_id = s.id and d.resolved_at is null)
                 as diff_count, s.started_at, s.finished_at""";
 
@@ -111,7 +111,7 @@ public class SettlementRepository {
     }
 
     record SettlementRow(LocalDate businessDate, SettlementStatus status, long chargeAmount, int transferCount,
-            long transferAmount, long reversalAmount, long paymentAmount, long refundAmount, long feeAmount, long debitTotal, long creditTotal,
+            long transferAmount, long reversalAmount, long paymentAmount, long refundAmount, long payoutAmount, long feeAmount, long debitTotal, long creditTotal,
             int diffCount, LocalDateTime startedAt, LocalDateTime finishedAt) {
     }
 

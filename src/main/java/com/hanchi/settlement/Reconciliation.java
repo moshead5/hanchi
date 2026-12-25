@@ -78,6 +78,7 @@ class Reconciliation {
                              coalesce(sum(if(type = 'REVERSAL', amount, 0)), 0) as reversal_amount,
                              coalesce(sum(if(type = 'PAYMENT', amount, 0)), 0) as payment_amount,
                              coalesce(sum(if(type = 'REFUND', amount, 0)), 0) as refund_amount,
+                             coalesce(sum(if(type = 'PAYOUT', amount, 0)), 0) as payout_amount,
                              coalesce(sum(if(type = 'REVERSAL', -fee, fee)), 0) as fee_amount
                       from ledger_transaction where business_date = :date) t
                 join (select coalesce(sum(if(side = 'DEBIT', amount, 0)), 0) as debit_total,
@@ -86,6 +87,7 @@ class Reconciliation {
                 set s.charge_amount = t.charge_amount, s.transfer_count = t.transfer_count,
                     s.transfer_amount = t.transfer_amount, s.reversal_amount = t.reversal_amount,
                     s.payment_amount = t.payment_amount, s.refund_amount = t.refund_amount,
+                    s.payout_amount = t.payout_amount,
                     s.fee_amount = t.fee_amount, s.debit_total = e.debit_total, s.credit_total = e.credit_total,
                     s.status = if(exists (select 1 from reconciliation_diff d
                                           where d.settlement_id = s.id and d.resolved_at is null),
