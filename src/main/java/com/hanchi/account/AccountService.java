@@ -13,6 +13,7 @@ import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -58,6 +59,12 @@ public class AccountService {
             return AccountResponse.from(accountRepository.save(Account.open(
                     memberId, newAccountNo(), policy.defaultDailyLimit(), TimeConfig.now(clock))));
         });
+    }
+
+    /** 부른 쪽의 트랜잭션에서 가맹점의 판매 대금 보관 계좌를 만든다. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Long openSales() {
+        return accountRepository.save(Account.openSales(newAccountNo(), TimeConfig.now(clock))).getId();
     }
 
     @Transactional(readOnly = true)
@@ -123,7 +130,7 @@ public class AccountService {
     }
 
     private AccountDetailResponse detail(Account account) {
-        long usedToday = transactionRepository.sumTransferred(
+        long usedToday = transactionRepository.sumSpent(
                 account.getId(), TimeConfig.now(clock).toLocalDate());
         return AccountDetailResponse.of(account, usedToday);
     }

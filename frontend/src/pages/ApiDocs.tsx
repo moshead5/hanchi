@@ -14,6 +14,7 @@ const PERMISSION: Record<Permission, string> = {
   PUBLIC: '누구나',
   MEMBER: '로그인한 회원',
   ADMIN: '관리자만',
+  MERCHANT: '비밀 키를 받은 가맹점 서버',
 }
 const heading = 'mb-1.5 text-[17px] font-semibold'
 
@@ -163,7 +164,10 @@ function Runner({ endpoint, member, setMember }: RunnerProps) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const trial = !!useTrial()
-  const needsAuth = endpoint.permission !== 'PUBLIC'
+  // 가맹점은 로그인하지 않고 비밀 키로 부른다.
+  const [merchantKey, setMerchantKey] = useState('')
+  const byMerchant = endpoint.permission === 'MERCHANT'
+  const needsAuth = endpoint.permission !== 'PUBLIC' && !byMerchant
   const needsLogin = needsAuth && caller === 'member' && !member
 
   const set = (name: string, value: string) => setValues((old) => ({ ...old, [name]: value }))
@@ -189,7 +193,11 @@ function Runner({ endpoint, member, setMember }: RunnerProps) {
       const response =
         needsAuth && caller === 'admin'
           ? await authorized(path, options)
-          : await rawRequest(path, options, needsAuth && caller === 'member' ? member?.token : undefined)
+          : await rawRequest(
+              path,
+              options,
+              byMerchant ? merchantKey.trim() : needsAuth && caller === 'member' ? member?.token : undefined,
+            )
       const text = await response.text()
       const ms = Math.round(performance.now() - started)
       let json
@@ -244,6 +252,23 @@ function Runner({ endpoint, member, setMember }: RunnerProps) {
           ))}
           {endpoint.params.length === 0 && <p className="border-t border-line py-3 text-mute">보낼 값이 없습니다.</p>}
         </form>
+        {byMerchant && (
+          <div className={row}>
+            <label htmlFor="merchant-key" className="pt-2.5 font-semibold">가맹점 비밀 키</label>
+            <div className="min-w-0">
+              <input
+                id="merchant-key"
+                type="password"
+                autoComplete="off"
+                value={merchantKey}
+                onChange={(e) => setMerchantKey(e.target.value)}
+                aria-describedby="merchant-key-hint"
+                className={`${input} !h-11.5 !text-base`}
+              />
+              <p id="merchant-key-hint" className="mt-1 text-sm text-mute">가맹점을 등록할 때 받은 키입니다. 저장하지 않습니다.</p>
+            </div>
+          </div>
+        )}
         {needsAuth && (
           <div className={row}>
             <label htmlFor="caller" className="pt-2.5 font-semibold">실행할 계정</label>

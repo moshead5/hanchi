@@ -29,7 +29,7 @@ export interface OpenApi {
   components?: { schemas?: Record<string, Schema> }
 }
 
-export type Permission = 'PUBLIC' | 'MEMBER' | 'ADMIN'
+export type Permission = 'PUBLIC' | 'MEMBER' | 'ADMIN' | 'MERCHANT'
 
 export interface Param {
   name: string
@@ -53,7 +53,7 @@ export interface Endpoint {
   errors: { status: string; code: string; meaning: string }[]
 }
 
-const GROUPS = ['인증·회원', '계좌', '충전·송금', '예약 송금·자동이체', '알림', '관리자']
+const GROUPS = ['인증·회원', '계좌', '충전·송금', '예약 송금·자동이체', '체크카드', '가맹점 결제', '알림', '관리자']
 const METHODS = ['get', 'post', 'put', 'patch', 'delete']
 const JSON_TYPE = 'application/json'
 

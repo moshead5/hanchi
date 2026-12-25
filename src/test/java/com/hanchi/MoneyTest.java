@@ -191,12 +191,13 @@ public abstract class MoneyTest extends IntegrationTest {
                 .as("잔액 = 분개 합계").isEmpty();
         long cash = sumOf("SYSTEM_CASH", "DEBIT");
         long fee = sumOf("SYSTEM_FEE", "CREDIT");
+        long sales = sumOf("SYSTEM_SALES", "CREDIT");
         long balances = jdbc.sql("select coalesce(sum(balance), 0) from account where type = 'USER'")
                 .query(Long.class).single();
-        assertThat(cash).as("V4 현금 = 회원 잔액 합 + 예전 수수료").isEqualTo(balances + fee);
+        assertThat(cash).as("V4 현금 = 회원 잔액 합 + 예전 수수료 + 지급 전 결제 대금").isEqualTo(balances + fee + sales);
     }
 
-    private long sumOf(String accountType, String increasingSide) {
+    protected long sumOf(String accountType, String increasingSide) {
         return jdbc.sql("""
                 select coalesce(sum(if(e.side = ?, e.amount, -e.amount)), 0)
                 from ledger_entry e join account a on a.id = e.account_id where a.type = ?""")

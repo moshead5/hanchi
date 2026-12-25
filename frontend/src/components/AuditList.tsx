@@ -13,6 +13,8 @@ const ACTION: Record<AuditLog['action'], string> = {
   DIFF_RESOLVE: '안 맞는 것 처리',
   TRANSFER_REVERSAL: '송금 취소',
   TRANSFER_SIMULATION: '동시 송금 시연',
+  MERCHANT_CREATE: '가맹점 등록',
+  MERCHANT_KEY_REISSUE: '가맹점 비밀 키 바꾸기',
 }
 const blocking = (action: AuditLog['action']) => action === 'MEMBER_LOCK' || action === 'ACCOUNT_FREEZE'
 

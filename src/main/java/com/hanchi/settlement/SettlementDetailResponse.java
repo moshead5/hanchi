@@ -20,17 +20,20 @@ public record SettlementDetailResponse(
         @Schema(description = "V4 오른쪽: 수수료 계좌의 하루 끝 잔액(원)", example = "150000")
         long feeBalance,
 
+        @Schema(description = "V4 오른쪽: 가맹점에 아직 지급하지 않은 결제 대금(원). 지급한 뒤 환불하면 0보다 작을 수 있다", example = "0")
+        long salesBalance,
+
         @Schema(description = "안 맞는 기록 목록. 처리한 것도 포함")
         List<DiffResponse> diffs) {
 
     SettlementDetailResponse forTrial() {
         return new SettlementDetailResponse(settlement, accountCount, cashBalance, memberBalance, feeBalance,
-                diffs.stream().map(DiffResponse::forTrial).toList());
+                salesBalance, diffs.stream().map(DiffResponse::forTrial).toList());
     }
 
     static SettlementDetailResponse of(
             SettlementResponse settlement, ClosingTotals totals, List<DiffResponse> diffs) {
         return new SettlementDetailResponse(settlement, totals.accountCount(), totals.cashBalance(),
-                totals.memberBalance(), totals.feeBalance(), diffs);
+                totals.memberBalance(), totals.feeBalance(), totals.salesBalance(), diffs);
     }
 }

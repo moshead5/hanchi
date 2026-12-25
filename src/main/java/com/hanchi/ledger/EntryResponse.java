@@ -30,7 +30,7 @@ public record EntryResponse(
         @Schema(description = "메모. 없으면 null", example = "점심값")
         String memo,
 
-        @Schema(description = "거래 당시 상대방 이름. 가운데를 가린다. 충전은 null", example = "홍*동")
+        @Schema(description = "거래 당시 상대방 이름. 회원 이름은 가운데를 가리고 가맹점 이름은 그대로 준다. 충전은 null", example = "홍*동")
         String counterpartyName,
 
         @Schema(description = "취소된 거래인지 여부", example = "false")
@@ -44,6 +44,7 @@ public record EntryResponse(
         EntrySide feeSide = row.txType() == TransactionType.REVERSAL ? EntrySide.CREDIT : EntrySide.DEBIT;
         return new EntryResponse(row.entryId(), row.txNo(), row.txType(), row.side(), row.amount(),
                 row.side() == feeSide ? row.fee() : 0, row.balanceAfter(), row.memo(),
-                NameMasker.mask(row.counterpartyName()), row.reversed(), TimeConfig.toOffset(row.createdAt()));
+                row.txType().withMerchant()
+                        ? row.counterpartyName() : NameMasker.mask(row.counterpartyName()), row.reversed(), TimeConfig.toOffset(row.createdAt()));
     }
 }

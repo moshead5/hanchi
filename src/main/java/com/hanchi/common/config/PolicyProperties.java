@@ -7,6 +7,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public record PolicyProperties(
         long maxChargeAmount,
         long maxTransferAmount,
+        long maxPaymentAmount,
         long defaultDailyLimit,
         long maxDailyLimit,
         int maxAccountsPerMember,
