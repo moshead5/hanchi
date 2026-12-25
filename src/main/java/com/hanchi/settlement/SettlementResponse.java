@@ -32,6 +32,9 @@ public record SettlementResponse(
         @Schema(description = "카드 결제 환불 총액(원)", example = "54400")
         long refundAmount,
 
+        @Schema(description = "가맹점에 지급한 결제 대금 총액(원)", example = "1033600")
+        long payoutAmount,
+
         @Schema(description = "수수료(원). 수수료를 없애기 전 날짜만 0보다 크다", example = "0")
         long feeAmount,
 
@@ -52,7 +55,7 @@ public record SettlementResponse(
 
     static SettlementResponse from(SettlementRow row) {
         return new SettlementResponse(row.businessDate(), row.status(), row.chargeAmount(), row.transferCount(),
-                row.transferAmount(), row.reversalAmount(), row.paymentAmount(), row.refundAmount(), row.feeAmount(), row.debitTotal(), row.creditTotal(),
+                row.transferAmount(), row.reversalAmount(), row.paymentAmount(), row.refundAmount(), row.payoutAmount(), row.feeAmount(), row.debitTotal(), row.creditTotal(),
                 row.diffCount(), TimeConfig.toOffset(row.startedAt()),
                 row.finishedAt() == null ? null : TimeConfig.toOffset(row.finishedAt()));
     }
