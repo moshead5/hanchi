@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { buildRequest, type OpenApi, parse } from './openapi'
+import { forSwagger, type OpenApi, parse } from './openapi'
 
 const doc: OpenApi = {
   paths: {
     '/api/v1/transfers': {
       post: {
         tags: ['충전·송금'],
+        operationId: 'transfer',
         summary: '송금',
         'x-permission': 'MEMBER',
-        parameters: [{ name: 'Idempotency-Key', in: 'header', required: true, schema: { type: 'string' } }],
+        parameters: [{ name: 'Idempotency-Key', in: 'header', schema: { type: 'string' } }],
         requestBody: { content: { 'application/json': { schema: { $ref: '#/components/schemas/TransferRequest' } } } },
         responses: {
           '409': { content: { 'application/json': { examples: { INSUFFICIENT_BALANCE: { summary: '잔액이 부족합니다.' } } } } },
@@ -21,7 +22,7 @@ const doc: OpenApi = {
         tags: ['계좌'],
         summary: '거래 내역',
         parameters: [
-          { name: 'accountNo', in: 'path', required: true, schema: { type: 'string' } },
+          { name: 'accountNo', in: 'path', schema: { type: 'string' } },
           { name: 'cursor', in: 'query', schema: { type: 'integer', format: 'int64' } },
           { name: 'size', in: 'query', schema: { type: 'integer', default: 20 } },
         ],
@@ -35,6 +36,8 @@ const doc: OpenApi = {
         type: 'object',
         required: ['amount'],
         properties: {
+          fromAccountNo: { type: 'string', example: '183920475612' },
+          toAccountNo: { type: 'string', example: '183920475612' },
           amount: { type: 'integer', format: 'int64', example: 50000 },
           memo: { type: 'string', description: '메모' },
         },
@@ -43,61 +46,44 @@ const doc: OpenApi = {
     },
   },
 }
-const [entries, transfer] = parse(doc) as [ReturnType<typeof parse>[number], ReturnType<typeof parse>[number]]
 
-describe('parse', () => {
-  it('정해진 묶음 순서로 늘어놓는다', () => {
-    expect([entries.name, transfer.name]).toEqual(['거래 내역', '송금'])
-  })
-
-  it('요청 본문의 필수 여부와 예시를 읽는다', () => {
-    expect(transfer.params.map((p) => [p.name, p.in, p.required, p.initial])).toEqual([
-      ['Idempotency-Key', 'header', true, ''],
-      ['amount', 'body', true, '50000'],
-      ['memo', 'body', false, ''],
-    ])
-  })
-
-  it('성공 응답 예시와 오류 코드를 읽는다', () => {
-    expect(transfer.success).toEqual({ status: '201', example: '{\n  "txNo": "01KD"\n}' })
-    expect(transfer.errors).toEqual([{ status: '409', code: 'INSUFFICIENT_BALANCE', meaning: '잔액이 부족합니다.' }])
-  })
+it('정해진 묶음 순서로 늘어놓는다', () => {
+  expect(parse(doc).map((e) => [e.group, e.name, e.operationId])).toEqual([
+    ['계좌', '거래 내역', ''],
+    ['충전·송금', '송금', 'transfer'],
+  ])
 })
 
-describe('buildRequest', () => {
-  it('값을 경로, 헤더, 본문에 나눠 담고 빈 값은 뺀다', () => {
-    expect(buildRequest(transfer, { 'Idempotency-Key': 'k1', amount: '100', memo: '' })).toEqual({
-      path: '/api/v1/transfers',
-      options: { method: 'POST', headers: { 'Idempotency-Key': 'k1' }, body: { amount: 100 } },
-    })
-    expect(buildRequest(entries, { accountNo: '1/2', cursor: '', size: '5' }).path).toBe(
-      '/api/v1/accounts/1%2F2/entries?size=5',
-    )
+describe('forSwagger', () => {
+  const origin = 'https://hanchi.example'
+  const transferOf = (d: OpenApi) => d.paths['/api/v1/transfers']!.post!
+  const bodyOf = (d: OpenApi) => d.components!.schemas!.TransferRequest!.properties!
+
+  it('순서, 주소, 쓸 수 있는 사람을 넣고 원본은 바꾸지 않는다', () => {
+    const before = structuredClone(doc)
+    const made = forSwagger(doc, origin)
+    expect(made.tags).toEqual([{ name: '계좌' }, { name: '충전·송금' }])
+    expect(Object.keys(made.paths)).toEqual(['/api/v1/accounts/{accountNo}/entries', '/api/v1/transfers'])
+    expect(made.servers).toEqual([{ url: origin }])
+    expect(transferOf(made).description).toContain('로그인한 회원')
+    expect(doc).toEqual(before)
   })
 
-  it('숫자가 아닌 금액은 그대로 보낸다', () => {
-    expect(buildRequest(transfer, { amount: 'abc' }).options.body).toEqual({ amount: 'abc' })
+  it('중복 방지 키는 매번 새로 만든다', () => {
+    const key = () => transferOf(forSwagger(doc, origin)).parameters![0]!.example
+    expect(key()).toMatch(/^[0-9a-f-]{36}$/)
+    expect(key()).not.toBe(key())
   })
-})
 
-it('목록은 예시를 채우고 JSON 배열로 보낸다', () => {
-  const [read] = parse({
-    paths: {
-      '/read': {
-        post: {
-          requestBody: {
-            content: {
-              'application/json': {
-                schema: { properties: { ids: { type: 'array', items: { type: 'integer', format: 'int64', example: 3012 } } } },
-              },
-            },
-          },
-          responses: { '204': {} },
-        },
-      },
-    },
+  it('테스트 회원의 계좌번호를 채운다', () => {
+    const made = forSwagger(doc, origin, ['111', '222'])
+    expect(bodyOf(made).fromAccountNo!.example).toBe('111')
+    expect(bodyOf(made).toAccountNo!.example).toBe('222')
+    expect(bodyOf(made).amount!.example).toBe(50000)
+    expect(made.paths['/api/v1/accounts/{accountNo}/entries']!.get!.parameters![0]!.example).toBe('111')
   })
-  expect(read!.params[0]!.initial).toBe('[3012]')
-  expect(buildRequest(read!, { ids: '[1, 2]' }).options.body).toEqual({ ids: [1, 2] })
-  expect(buildRequest(read!, { ids: '1번' }).options.body).toEqual({ ids: '1번' })
+
+  it('계좌가 하나뿐이면 받는 계좌는 문서의 예시로 둔다', () => {
+    expect(bodyOf(forSwagger(doc, origin, ['111'])).toAccountNo!.example).toBe('183920475612')
+  })
 })
