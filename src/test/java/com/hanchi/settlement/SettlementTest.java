@@ -16,6 +16,7 @@ import com.hanchi.payment.CreateMerchantRequest;
 import com.hanchi.payment.MerchantPrincipal;
 import com.hanchi.payment.MerchantService;
 import com.hanchi.payment.PaymentService;
+import com.hanchi.payment.PayoutService;
 import com.hanchi.payment.RefundPaymentRequest;
 import com.hanchi.transfer.ReversalService;
 import com.hanchi.transfer.ReverseTransferRequest;
@@ -24,6 +25,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -61,6 +63,9 @@ class SettlementTest extends MoneyTest {
     @Autowired
     PaymentService paymentService;
 
+    @Autowired
+    PayoutService payoutService;
+
     /** 정산은 DB 전체를 다루므로 다른 테스트가 남긴 데이터를 지우고 시작한다. */
     @BeforeEach
     void clear() {
@@ -68,7 +73,7 @@ class SettlementTest extends MoneyTest {
                 "BATCH_STEP_EXECUTION_CONTEXT", "BATCH_STEP_EXECUTION", "BATCH_JOB_EXECUTION_CONTEXT",
                 "BATCH_JOB_EXECUTION_PARAMS", "BATCH_JOB_EXECUTION", "BATCH_JOB_INSTANCE", "admin_audit_log",
                 "idempotency_key", "ledger_entry", "scheduled_transfer_run", "scheduled_transfer",
-                "payment_refund", "payment", "merchant", "payment_card",
+                "merchant_payout", "payment_refund", "payment", "merchant", "payment_card",
                 // 취소 거래가 원래 거래를 가리키므로 나중 것부터 지운다.
                 "ledger_transaction order by id desc", "account where type in ('USER', 'SYSTEM_SALES')")) {
             jdbc.sql("delete from " + table).update();
@@ -150,6 +155,9 @@ class SettlementTest extends MoneyTest {
 
         assertThat(diffs()).isEmpty();
         assertThat(statuses()).containsExactly(DAY2 + " COMPLETED", DAY3 + " COMPLETED");
+        assertThat(payouts()).as("지급은 정산이 끝난 뒤 한 번").containsExactly(DAY3 + " 20000");
+        assertThat(balance(a)).isEqualTo(100_000);
+        assertLedgerConsistent();
         assertThat(jdbc.sql("""
                 select concat_ws(' ', charge_amount, transfer_count, payment_amount, refund_amount, debit_total)
                 from daily_settlement order by business_date""").query(String.class).list())
@@ -158,6 +166,53 @@ class SettlementTest extends MoneyTest {
                 .andExpect(jsonPath("$.settlement.refundAmount").value(10_000))
                 .andExpect(jsonPath("$.memberBalance").value(80_000))
                 .andExpect(jsonPath("$.salesBalance").value(20_000));
+    }
+
+    @Test
+    @DisplayName("대금은 정산이 끝난 날까지 한 번만 지급하고, 지급한 뒤의 환불은 다음 대금에서 뺀다")
+    void payout() throws Exception {
+        User buyer = user("김한치", 100_000);
+        User owner = user("박사장", 0);
+        MerchantPrincipal merchant = merchantService.authenticate(merchantService.create(
+                admin().id(), new CreateMerchantRequest("제자리", owner.accountNo())).apiKey()).orElseThrow();
+        String card = cardService.issue(buyer.id(), buyer.accountNo()).cardNo();
+        String txNo = paymentService.approve(merchant, new ApprovePaymentRequest("1", 30_000L, card)).pgTxId();
+        moveTodayTo(DAY1);
+        paymentService.approve(merchant, new ApprovePaymentRequest("today", 1_000L, card));
+
+        payoutService.payAll(DAY1);
+        assertThat(payouts()).as("정산하기 전에는 지급하지 않는다").isEmpty();
+        jdbc.sql("update account set status = 'FROZEN' where account_no = ?").param(owner.accountNo()).update();
+        runner.settlePending();
+        assertThat(payouts()).as("정지된 계좌에는 풀릴 때까지 지급하지 않는다").isEmpty();
+        jdbc.sql("update account set status = 'ACTIVE' where account_no = ?").param(owner.accountNo()).update();
+        runConcurrently(Collections.nCopies(10, () -> payoutService.payAll(DAY3)));
+        assertThat(payouts()).containsExactly(DAY3 + " 30000");
+        assertThat(balance(owner)).isEqualTo(30_000);
+
+        // 다음 날: 어제 지급한 돈보다 환불이 많으면 지급하지 않고, 결제가 더 들어오면 빼고 지급한다.
+        jdbc.sql("delete from merchant_payout").update();
+        jdbc.sql("""
+                insert into merchant_payout (merchant_id, business_date, transaction_id, amount, created_at)
+                select ?, ?, id, amount, created_at from ledger_transaction where type = 'PAYOUT'""")
+                .params(merchant.id(), DAY1).update();
+        jdbc.sql("update ledger_transaction set business_date = ? where type = 'PAYOUT'").param(DAY2).update();
+        jdbc.sql("""
+                update ledger_entry e join ledger_transaction t on t.id = e.transaction_id
+                set e.business_date = t.business_date where t.type = 'PAYOUT'""").update();
+        paymentService.refund(merchant, new RefundPaymentRequest("1", txNo, 5_000L, "cancel:1"));
+        moveTodayTo(DAY3);
+        resettle();
+        assertThat(diffs()).isEmpty();
+        assertThat(payouts()).as("1,000 - 5,000원이라 지급하지 않는다").containsExactly(DAY1 + " 30000");
+
+        paymentService.approve(merchant, new ApprovePaymentRequest("2", 10_000L, card));
+        moveTodayTo(DAY3);
+        resettle();
+        runner.settlePending();
+        assertThat(payouts()).containsExactly(DAY1 + " 30000", DAY3 + " 6000");
+        assertThat(balance(owner)).isEqualTo(36_000);
+        assertLedgerConsistent();
     }
 
     @Test
@@ -370,6 +425,21 @@ class SettlementTest extends MoneyTest {
         } catch (InterruptedException e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    /** 정산 결과를 지우고 처음부터 다시 정산한다. */
+    private void resettle() {
+        for (String table : List.of("reconciliation_diff", "account_daily_balance", "daily_settlement",
+                "BATCH_STEP_EXECUTION_CONTEXT", "BATCH_STEP_EXECUTION", "BATCH_JOB_EXECUTION_CONTEXT",
+                "BATCH_JOB_EXECUTION_PARAMS", "BATCH_JOB_EXECUTION", "BATCH_JOB_INSTANCE")) {
+            jdbc.sql("delete from " + table).update();
+        }
+        runner.settlePending();
+    }
+
+    private List<String> payouts() {
+        return jdbc.sql("select concat(business_date, ' ', amount) from merchant_payout order by business_date")
+                .query(String.class).list();
     }
 
     private List<String> statuses() {

@@ -30,7 +30,7 @@ export const seoulTime = (date: string, hour: number) => `${date}T${String(hour)
 export const seoulHour = (iso: string) => (new Date(iso).getUTCHours() + 9) % 24
 export const time = (iso: string) => timeFormat.format(new Date(iso))
 
-const TX_TYPE = { CHARGE: '충전', REVERSAL: '송금 취소', PAYMENT: '카드 결제', REFUND: '결제 환불' }
+const TX_TYPE = { CHARGE: '충전', REVERSAL: '송금 취소', PAYMENT: '카드 결제', REFUND: '결제 환불', PAYOUT: '결제 대금' }
 
 export function describe(entry: Entry) {
   const incoming = entry.side === 'CREDIT'

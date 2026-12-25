@@ -105,6 +105,22 @@ public class Ledger {
         return transaction;
     }
 
+    /** 판매 대금 보관 계좌 차변, 가맹점의 회원 계좌 대변 */
+    public LedgerTransaction payout(
+            Long salesAccountId, String merchantName, Account to, long amount, LocalDateTime now) {
+        LedgerTransaction transaction = transactionRepository.save(new LedgerTransaction(
+                txNo(now), TransactionType.PAYOUT, salesAccountId, merchantName, to.getId(), nameOf(to),
+                amount, null, now));
+
+        to.deposit(amount);
+        entryRepository.saveAll(List.of(
+                new LedgerEntry(transaction, salesAccountId, EntrySide.DEBIT, amount, null),
+                new LedgerEntry(transaction, to.getId(), EntrySide.CREDIT, amount, to.getBalance())));
+        notifier.send(to.getMemberId(), NotificationType.PAYOUT_RECEIVED, transaction.getTxNo(), to.getId(),
+                "%s의 결제 대금 %,d원이 들어왔습니다.".formatted(merchantName, amount), now);
+        return transaction;
+    }
+
     /**
      * 받은 회원 차변, 보낸 회원 대변. 예전 송금이면 수수료 계좌에서도 빼서 보낸 회원에게 함께 돌려준다.
      * 어느 송금을 취소했는지 알아볼 수 있도록 메모를 그대로 옮긴다.
