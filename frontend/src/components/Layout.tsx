@@ -13,6 +13,7 @@ const MENU = {
     ['/transfer', '송금'],
     ['/schedules', '예약'],
     ['/history', '거래 내역'],
+    ['/train', '기차표'],
     ['/me', '마이페이지'],
   ],
   ADMIN: [
@@ -85,6 +86,7 @@ export default function Layout({ session }: { session: Session }) {
   const me = useLoad(loadMe, [session.email, session.role])
   const member = session.role === 'MEMBER'
   const unread = useUnread(member)
+  const train = useLoad(() => (member ? api<{ enabled: boolean }>('/api/v1/train') : Promise.resolve(null)), [member])
   const { pathname } = useLocation()
   // 이름을 못 불러오면 이메일을 보여준다. 불러오는 동안에는 글자가 바뀌어 보이지 않게 비워 둔다.
   const myName = me.data?.name ?? (me.error ? session.email : null)
@@ -96,7 +98,7 @@ export default function Layout({ session }: { session: Session }) {
             <Logo />
           </NavLink>
           <nav aria-label="주 메뉴" className="flex grow flex-wrap max-sm:order-last max-sm:-ml-2 max-sm:w-full">
-            {MENU[session.role].map(([to, name]) => (
+            {MENU[session.role].filter(([to]) => to !== '/train' || train.data?.enabled).map(([to, name]) => (
               <NavLink
                 key={to}
                 to={to}

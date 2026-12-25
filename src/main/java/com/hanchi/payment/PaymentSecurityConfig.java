@@ -36,7 +36,7 @@ class PaymentSecurityConfig {
     SecurityFilterChain paymentSecurityFilterChain(HttpSecurity http, MerchantService merchantService,
             JsonMapper jsonMapper) throws Exception {
         return http
-                .securityMatcher("/api/v1/payments/**", "/api/v1/refunds/**")
+                .securityMatcher("/api/v1/payments/**", "/api/v1/refunds/**", "/api/v1/merchant-logins")
                 .csrf(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)
