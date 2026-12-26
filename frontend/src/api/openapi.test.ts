@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { forSwagger, type OpenApi, parse } from './openapi'
+import { forSwagger, type OpenApi } from './openapi'
 
 const doc: OpenApi = {
   paths: {
     '/api/v1/transfers': {
       post: {
         tags: ['충전·송금'],
-        operationId: 'transfer',
         summary: '송금',
         'x-permission': 'MEMBER',
         parameters: [{ name: 'Idempotency-Key', in: 'header', schema: { type: 'string' } }],
@@ -29,6 +28,7 @@ const doc: OpenApi = {
         responses: { '204': {} },
       },
     },
+    '/api/v1/admin/members': { get: { tags: ['관리자'], 'x-permission': 'ADMIN', responses: { '200': {} } } },
   },
   components: {
     schemas: {
@@ -47,13 +47,6 @@ const doc: OpenApi = {
   },
 }
 
-it('정해진 묶음 순서로 늘어놓는다', () => {
-  expect(parse(doc).map((e) => [e.group, e.name, e.operationId])).toEqual([
-    ['계좌', '거래 내역', ''],
-    ['충전·송금', '송금', 'transfer'],
-  ])
-})
-
 describe('forSwagger', () => {
   const origin = 'https://hanchi.example'
   const transferOf = (d: OpenApi) => d.paths['/api/v1/transfers']!.post!
@@ -61,7 +54,7 @@ describe('forSwagger', () => {
 
   it('순서, 주소, 쓸 수 있는 사람을 넣고 원본은 바꾸지 않는다', () => {
     const before = structuredClone(doc)
-    const made = forSwagger(doc, origin)
+    const made = forSwagger(doc, 'member', origin)
     expect(made.tags).toEqual([{ name: '계좌' }, { name: '충전·송금' }])
     expect(Object.keys(made.paths)).toEqual(['/api/v1/accounts/{accountNo}/entries', '/api/v1/transfers'])
     expect(made.servers).toEqual([{ url: origin }])
@@ -70,13 +63,13 @@ describe('forSwagger', () => {
   })
 
   it('중복 방지 키는 매번 새로 만든다', () => {
-    const key = () => transferOf(forSwagger(doc, origin)).parameters![0]!.example
+    const key = () => transferOf(forSwagger(doc, 'member', origin)).parameters![0]!.example
     expect(key()).toMatch(/^[0-9a-f-]{36}$/)
     expect(key()).not.toBe(key())
   })
 
   it('테스트 회원의 계좌번호를 채운다', () => {
-    const made = forSwagger(doc, origin, ['111', '222'])
+    const made = forSwagger(doc, 'member', origin, ['111', '222'])
     expect(bodyOf(made).fromAccountNo!.example).toBe('111')
     expect(bodyOf(made).toAccountNo!.example).toBe('222')
     expect(bodyOf(made).amount!.example).toBe(50000)
@@ -84,6 +77,12 @@ describe('forSwagger', () => {
   })
 
   it('계좌가 하나뿐이면 받는 계좌는 문서의 예시로 둔다', () => {
-    expect(bodyOf(forSwagger(doc, origin, ['111'])).toAccountNo!.example).toBe('183920475612')
+    expect(bodyOf(forSwagger(doc, 'member', origin, ['111'])).toAccountNo!.example).toBe('183920475612')
+  })
+
+  it('회원과 관리자 API를 나눈다', () => {
+    const admin = forSwagger(doc, 'admin', origin)
+    expect(Object.keys(admin.paths)).toEqual(['/api/v1/admin/members'])
+    expect(admin.tags).toEqual([{ name: '관리자' }])
   })
 })
