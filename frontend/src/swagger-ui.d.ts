@@ -4,7 +4,6 @@ declare module 'swagger-ui-dist/swagger-ui-es-bundle.js' {
   /** 쓰는 것만 적은 Swagger UI의 형식 */
   export interface SwaggerSystem {
     React: { createElement: (type: unknown, props?: object | null, ...children: ReactNode[]) => ReactNode; Fragment: unknown }
-    layoutActions: { show: (thing: string[], shown: boolean) => void }
     specActions: {
       updateJsonSpec: (spec: object) => void
       changeParam: (pathMethod: string[], name: string, location: string, value: string, isXml: boolean) => void
@@ -18,11 +17,27 @@ declare module 'swagger-ui-dist/swagger-ui-es-bundle.js' {
     headers: Record<string, string>
   }
 
-  export default function SwaggerUIBundle(options: {
-    domNode: HTMLElement
-    spec: object
-    requestInterceptor: (request: SwaggerRequest) => SwaggerRequest | Promise<SwaggerRequest>
-    plugins: { wrapComponents: Record<string, (original: ComponentType<any>, system: SwaggerSystem) => ComponentType<any>> }[]
-    [option: string]: unknown
-  }): SwaggerSystem
+  interface SwaggerResponse {
+    ok: boolean
+    url: string
+    text: string
+  }
+
+  const SwaggerUIBundle: {
+    (options: {
+      domNode: HTMLElement
+      urls: { name: string; url: string }[]
+      requestInterceptor: (request: SwaggerRequest) => SwaggerRequest | Promise<SwaggerRequest>
+      responseInterceptor: (response: SwaggerResponse) => SwaggerResponse
+      plugins: { wrapComponents: Record<string, (original: ComponentType<any>, system: SwaggerSystem) => ComponentType<any>> }[]
+      [option: string]: unknown
+    }): SwaggerSystem
+    presets: { apis: unknown }
+  }
+  export default SwaggerUIBundle
+}
+
+declare module 'swagger-ui-dist/swagger-ui-standalone-preset.js' {
+  const preset: unknown
+  export default preset
 }
