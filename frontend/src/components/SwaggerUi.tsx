@@ -1,22 +1,23 @@
-import { type Ref, useEffect, useImperativeHandle, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import SwaggerUIBundle, { type SwaggerSystem } from 'swagger-ui-dist/swagger-ui-es-bundle.js'
+import StandalonePreset from 'swagger-ui-dist/swagger-ui-standalone-preset.js'
 import 'swagger-ui-dist/swagger-ui.css'
 import './swagger-ui.css'
-import { accountValues, type Endpoint, KEY, type OpenApi } from '../api/openapi'
+import { accountValues, type Audience, forSwagger, KEY, type OpenApi } from '../api/openapi'
 import { secondary } from './ui'
 
-export interface SwaggerHandle {
-  open: (endpoint: Endpoint) => void
-}
+const DOCS = '/v3/api-docs'
+const urlOf = (audience: Audience) => `${DOCS}?audience=${audience}`
 
 interface SwaggerUiProps {
-  spec: OpenApi
   /** 테스트 회원의 계좌번호 */
   accounts?: string[]
   /** 요청에 붙일 토큰. Authorize에 직접 넣은 값이 있으면 부르지 않는다. */
   tokenFor: (path: string) => Promise<string | undefined>
-  ref: Ref<SwaggerHandle>
 }
+
+/** 한치에는 어두운 화면이 없다. 두면 컴퓨터가 어두운 화면일 때 흰 바탕에 흰 글자가 나온다. */
+const lightOnly = { wrapComponents: { DarkModeToggle: () => () => null } }
 
 /** 같은 키로 다시 실행하면 처음 결과가 그대로 오므로, 새로 실행할 때 쓸 키를 만드는 버튼을 키 아래에 둔다. */
 const newKeyButton = {
@@ -75,50 +76,51 @@ function fillAccounts({ specActions, oas3Actions, oas3Selectors }: SwaggerSystem
 }
 
 /** Swagger UI는 크므로 API 문서 화면을 열 때만 내려받도록 이 파일을 lazy로 부른다. */
-export default function SwaggerUi({ spec, accounts, tokenFor, ref }: SwaggerUiProps) {
+export default function SwaggerUi({ accounts, tokenFor }: SwaggerUiProps) {
   const box = useRef<HTMLDivElement>(null)
   const system = useRef<SwaggerSystem>(null)
-  const latest = useRef(tokenFor)
-  latest.current = tokenFor
-  const [initial] = useState(spec)
+  const loaded = useRef<{ doc: OpenApi; audience: Audience }>(null)
+  const latest = useRef({ accounts, tokenFor })
+  latest.current = { accounts, tokenFor }
 
   useEffect(() => {
     system.current = SwaggerUIBundle({
       domNode: box.current!,
-      spec: initial,
+      // 서버의 문서는 하나다. 받은 뒤 고른 쪽만 남긴다.
+      urls: [
+        { name: '회원', url: urlOf('member') },
+        { name: '관리자', url: urlOf('admin') },
+      ],
+      presets: [SwaggerUIBundle.presets.apis, StandalonePreset],
+      layout: 'StandaloneLayout',
       docExpansion: 'none',
-      tryItOutEnabled: true,
       validatorUrl: null,
-      plugins: [newKeyButton],
+      plugins: [newKeyButton, lightOnly],
       requestInterceptor: async (request) => {
-        if (Object.keys(request.headers).some((name) => name.toLowerCase() === 'authorization')) return request
-        const token = await latest.current(new URL(request.url, location.origin).pathname)
-        if (token) request.headers.Authorization = `Bearer ${token}`
+        if (Object.keys(request.headers ?? {}).some((name) => name.toLowerCase() === 'authorization')) return request
+        const token = await latest.current.tokenFor(new URL(request.url, location.origin).pathname)
+        if (token) request.headers = { ...request.headers, Authorization: `Bearer ${token}` }
         return request
       },
+      responseInterceptor: (response) => {
+        const url = new URL(response.url, location.origin)
+        if (url.pathname !== DOCS || !response.ok) return response
+        const audience = url.searchParams.get('audience') === 'admin' ? 'admin' : 'member'
+        const doc: OpenApi = JSON.parse(response.text)
+        loaded.current = { doc, audience }
+        response.text = JSON.stringify(forSwagger(doc, audience, location.origin, latest.current.accounts))
+        return response
+      },
     })
-  }, [initial])
+  }, [])
 
   useEffect(() => {
-    if (spec !== initial) system.current?.specActions.updateJsonSpec(spec)
-  }, [spec, initial])
-
-  useEffect(() => {
-    if (accounts && system.current) fillAccounts(system.current, spec, accounts)
-    // 문서를 다시 불러올 때는 고쳐 둔 계좌번호를 덮어쓰지 않는다.
+    if (!accounts || !system.current || !loaded.current) return
+    const { doc, audience } = loaded.current
+    const spec = forSwagger(doc, audience, location.origin, accounts)
+    system.current.specActions.updateJsonSpec(spec)
+    fillAccounts(system.current, spec, accounts)
   }, [accounts])
-
-  useImperativeHandle(ref, () => ({
-    open({ group, operationId }) {
-      system.current?.layoutActions.show(['operations-tag', group], true)
-      system.current?.layoutActions.show(['operations', group, operationId], true)
-      // 펼친 내용이 그려진 다음에 그 자리로 간다.
-      setTimeout(() => {
-        const id = `operations-${group.replace(/\s/g, '_')}-${operationId}`
-        document.getElementById(id)?.scrollIntoView({ block: 'start' })
-      }, 100)
-    },
-  }))
 
   return <div ref={box} className="api-docs min-w-0" />
 }
